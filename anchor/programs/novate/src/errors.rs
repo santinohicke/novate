@@ -44,4 +44,16 @@ pub enum NovateError {
     BuyoutUnlockedNoRevert,
     #[msg("El precio de compra debe ser mayor a 0")]
     ZeroPrice,
+    #[msg("Las condiciones publicadas cambiaron: revisá la versión vigente")]
+    TermsChanged,
+    #[msg("La descripción supera el máximo")]
+    DescriptionTooLong,
+    #[msg("La wallet no es parte de este acuerdo o negociación")]
+    NotAParty,
+    #[msg("No es tu turno: la última oferta es tuya")]
+    NotYourTurn,
+    #[msg("Categoría inválida")]
+    InvalidCategory,
+    #[msg("El link de la imagen supera el máximo")]
+    ImageUrlTooLong,
 }

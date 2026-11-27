@@ -10,9 +10,9 @@ use anchor_lang::{
 use anchor_spl::token::spl_token;
 use litesvm::{types::FailedTransactionMetadata, LiteSVM};
 use novate::{
-    constants::{DEAL_SEED, TREASURY},
+    constants::{DEAL_SEED, NEGOTIATION_SEED, TREASURY},
     errors::NovateError,
-    state::{CreateDealArgs, Deal, PriceFormula},
+    state::{CreateDealArgs, Deal, Negotiation, PriceFormula, Terms, UpdateTermsArgs},
 };
 use solana_sdk::{
     account::Account,
@@ -56,6 +56,21 @@ pub fn default_args() -> CreateDealArgs {
         period_secs: PERIOD,
         inactivity_secs: INACTIVITY,
         price: PriceFormula::Fixed { price: 1_000 * USDC },
+        description: "Alertas de precios por Telegram".to_string(),
+        category: 3,
+        image_url: String::new(),
+    }
+}
+
+/// Términos de una oferta: 40/60 y precio de compra más bajo que lo publicado.
+pub fn offer_terms() -> Terms {
+    Terms {
+        split_dev_bps: 4_000,
+        threshold: 5 * USDC,
+        required_streak: 2,
+        period_secs: PERIOD,
+        inactivity_secs: INACTIVITY,
+        price: PriceFormula::Fixed { price: 700 * USDC },
     }
 }
 
@@ -152,7 +167,13 @@ impl Env {
         deal
     }
 
+    /// Firma lo publicado con la versión vigente.
     pub fn accept(&mut self, deal: &Pubkey, operator: &Keypair) -> TxResult {
+        let version = self.deal(deal).terms_version;
+        self.accept_version(deal, operator, version)
+    }
+
+    pub fn accept_version(&mut self, deal: &Pubkey, operator: &Keypair, version: u32) -> TxResult {
         let ix = Instruction {
             program_id: novate::ID,
             accounts: novate::accounts::AcceptDeal {
@@ -160,9 +181,130 @@ impl Env {
                 deal: *deal,
             }
             .to_account_metas(None),
-            data: novate::instruction::AcceptDeal {}.data(),
+            data: novate::instruction::AcceptDeal { expected_version: version }.data(),
         };
         self.send(ix, &[operator])
+    }
+
+    /// Wallet nueva con SOL para pagar comisiones y renta.
+    pub fn wallet(&mut self) -> Keypair {
+        let kp = Keypair::new();
+        self.svm.airdrop(&kp.pubkey(), 10_000_000_000).unwrap();
+        kp
+    }
+
+    pub fn lamports(&self, key: &Pubkey) -> u64 {
+        self.svm.get_account(key).map(|a| a.lamports).unwrap_or(0)
+    }
+
+    pub fn exists(&self, key: &Pubkey) -> bool {
+        self.svm.get_account(key).is_some_and(|a| a.lamports > 0)
+    }
+
+    pub fn negotiation(&self, negotiation: &Pubkey) -> Negotiation {
+        let acc = self.svm.get_account(negotiation).expect("negotiation");
+        Negotiation::try_deserialize(&mut acc.data.as_slice()).unwrap()
+    }
+
+    /// `client` paga la comisión de red para que los saldos de las partes midan solo la renta.
+    fn send_fee_by_client(&mut self, ix: Instruction, signer: &Keypair) -> TxResult {
+        let client = self.client.insecure_clone();
+        self.send(ix, &[&client, signer])
+    }
+
+    pub fn update_terms(&mut self, deal: &Pubkey, signer: &Keypair, args: UpdateTermsArgs) -> TxResult {
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::UpdateTerms { dev: signer.pubkey(), deal: *deal }
+                .to_account_metas(None),
+            data: novate::instruction::UpdateTerms { args }.data(),
+        };
+        self.send(ix, &[signer])
+    }
+
+    pub fn close_deal(&mut self, deal: &Pubkey, signer: &Keypair) -> TxResult {
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::CloseDeal { dev: signer.pubkey(), deal: *deal }
+                .to_account_metas(None),
+            data: novate::instruction::CloseDeal {}.data(),
+        };
+        self.send_fee_by_client(ix, signer)
+    }
+
+    pub fn open_negotiation(
+        &mut self,
+        deal: &Pubkey,
+        operator: &Keypair,
+        terms: Terms,
+    ) -> (Pubkey, TxResult) {
+        let negotiation = negotiation_pda(deal, &operator.pubkey());
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::OpenNegotiation {
+                operator: operator.pubkey(),
+                deal: *deal,
+                negotiation,
+                system_program: anchor_lang::system_program::ID,
+            }
+            .to_account_metas(None),
+            data: novate::instruction::OpenNegotiation { terms }.data(),
+        };
+        (negotiation, self.send(ix, &[operator]))
+    }
+
+    pub fn counter_offer(&mut self, negotiation: &Pubkey, signer: &Keypair, terms: Terms) -> TxResult {
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::CounterOffer {
+                signer: signer.pubkey(),
+                negotiation: *negotiation,
+            }
+            .to_account_metas(None),
+            data: novate::instruction::CounterOffer { terms }.data(),
+        };
+        self.send(ix, &[signer])
+    }
+
+    /// `operator` es la cuenta que recibe la renta (tiene que ser el de la negociación).
+    pub fn accept_negotiation(
+        &mut self,
+        deal: &Pubkey,
+        negotiation: &Pubkey,
+        operator: &Pubkey,
+        signer: &Keypair,
+    ) -> TxResult {
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::AcceptNegotiation {
+                signer: signer.pubkey(),
+                deal: *deal,
+                negotiation: *negotiation,
+                operator: *operator,
+            }
+            .to_account_metas(None),
+            data: novate::instruction::AcceptNegotiation {}.data(),
+        };
+        self.send_fee_by_client(ix, signer)
+    }
+
+    pub fn close_negotiation(
+        &mut self,
+        negotiation: &Pubkey,
+        operator: &Pubkey,
+        signer: &Keypair,
+    ) -> TxResult {
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::CloseNegotiation {
+                signer: signer.pubkey(),
+                negotiation: *negotiation,
+                operator: *operator,
+            }
+            .to_account_metas(None),
+            data: novate::instruction::CloseNegotiation {}.data(),
+        };
+        self.send_fee_by_client(ix, signer)
     }
 
     pub fn pay_accounts(&self, deal: &Pubkey) -> novate::accounts::Pay {
@@ -243,6 +385,14 @@ impl Env {
 pub fn deal_pda(dev: &Pubkey, deal_id: u64) -> Pubkey {
     Pubkey::find_program_address(&[DEAL_SEED, dev.as_ref(), &deal_id.to_le_bytes()], &novate::ID)
         .0
+}
+
+pub fn negotiation_pda(deal: &Pubkey, operator: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(
+        &[NEGOTIATION_SEED, deal.as_ref(), operator.as_ref()],
+        &novate::ID,
+    )
+    .0
 }
 
 pub fn create_mint(svm: &mut LiteSVM, decimals: u8) -> Pubkey {

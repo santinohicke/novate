@@ -9,14 +9,16 @@ pub struct AcceptDeal<'info> {
     pub deal: Account<'info, Deal>,
 }
 
-pub fn handle_accept_deal(ctx: Context<AcceptDeal>) -> Result<()> {
+/// Firma lo publicado: `expected_version` es la versión que vio el operador.
+pub fn handle_accept_deal(ctx: Context<AcceptDeal>, expected_version: u32) -> Result<()> {
     let deal = &mut ctx.accounts.deal;
     require!(deal.status == DealStatus::Open, NovateError::DealNotOpen);
     require!(ctx.accounts.operator.key() != deal.dev, NovateError::SelfAccept);
+    require!(
+        deal.terms_version == expected_version,
+        NovateError::TermsChanged
+    );
     let now = Clock::get()?.unix_timestamp;
-    deal.operator = ctx.accounts.operator.key();
-    deal.status = DealStatus::Active;
-    deal.accepted_at = now;
-    deal.last_payment_at = now;
+    deal.activate(ctx.accounts.operator.key(), now);
     Ok(())
 }
