@@ -103,6 +103,10 @@ export type Deal = {
   buyoutUnlocked: boolean;
   /** Promedio de la racha que habilitó la compra; lo usan las fórmulas de precio. */
   monthlyRevenue: bigint;
+  /** Precio de compra, fijado al habilitarse la compra. */
+  buyoutPrice: bigint;
+  /** Parte del precio ya pagada al dev con la parte del operador de cada cobro (compra forzosa). */
+  buyoutPaid: bigint;
   totalPaid: bigint;
   totalPlatform: bigint;
   totalDev: bigint;
@@ -142,6 +146,10 @@ export type DealArgs = {
   buyoutUnlocked: boolean;
   /** Promedio de la racha que habilitó la compra; lo usan las fórmulas de precio. */
   monthlyRevenue: number | bigint;
+  /** Precio de compra, fijado al habilitarse la compra. */
+  buyoutPrice: number | bigint;
+  /** Parte del precio ya pagada al dev con la parte del operador de cada cobro (compra forzosa). */
+  buyoutPaid: number | bigint;
   totalPaid: number | bigint;
   totalPlatform: number | bigint;
   totalDev: number | bigint;
@@ -177,6 +185,8 @@ export function getDealEncoder(): Encoder<DealArgs> {
       ["streakRevenue", getU64Encoder()],
       ["buyoutUnlocked", getBooleanEncoder()],
       ["monthlyRevenue", getU64Encoder()],
+      ["buyoutPrice", getU64Encoder()],
+      ["buyoutPaid", getU64Encoder()],
       ["totalPaid", getU64Encoder()],
       ["totalPlatform", getU64Encoder()],
       ["totalDev", getU64Encoder()],
@@ -214,6 +224,8 @@ export function getDealDecoder(): Decoder<Deal> {
     ["streakRevenue", getU64Decoder()],
     ["buyoutUnlocked", getBooleanDecoder()],
     ["monthlyRevenue", getU64Decoder()],
+    ["buyoutPrice", getU64Decoder()],
+    ["buyoutPaid", getU64Decoder()],
     ["totalPaid", getU64Decoder()],
     ["totalPlatform", getU64Decoder()],
     ["totalDev", getU64Decoder()],

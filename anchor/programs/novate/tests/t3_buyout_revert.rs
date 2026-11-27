@@ -189,7 +189,8 @@ fn ca4b_niveles_borde_cae_en_el_tramo_superior() {
 }
 
 #[test]
-fn ca4b_niveles_ingreso_fuera_de_la_tabla_falla() {
+fn ca4b_niveles_ingreso_por_encima_de_la_tabla_usa_el_ultimo_tramo() {
+    // La compra forzosa necesita un precio siempre: fuera de la tabla se usa el tramo más cercano de abajo.
     let mut env = Env::new();
     let deal = env.active_deal(tiers_args(vec![Tier {
         min: 0,
@@ -199,8 +200,10 @@ fn ca4b_niveles_ingreso_fuera_de_la_tabla_falla() {
     for _ in 0..3 {
         env.period_with(&deal, 20 * USDC);
     }
-    assert_novate_err(env.buyout(&deal), NovateError::NoMatchingTier);
-    assert_eq!(env.deal(&deal).status, DealStatus::Active);
+    env.buyout(&deal).expect("buyout");
+    let d = env.deal(&deal);
+    assert_eq!(d.buyout_price, 500 * USDC);
+    assert_eq!(d.status, DealStatus::Bought);
 }
 
 #[test]

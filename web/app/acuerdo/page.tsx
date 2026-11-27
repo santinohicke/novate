@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { useCluster } from "../../components/cluster-context";
-import { FormulaBreakdown, StatusBadge } from "../../components/deal-ui";
-import { NovateShell } from "../../components/novate-shell";
-import { parseTransactionError } from "../../lib/errors";
-import { ellipsify } from "../../lib/explorer";
+import { useCluster } from "../components/cluster-context";
+import { FormulaBreakdown, StatusBadge } from "../components/deal-ui";
+import { NovateShell } from "../components/novate-shell";
+import { parseTransactionError } from "../lib/errors";
+import { ellipsify } from "../lib/explorer";
 import {
   DEMO_WALLETS,
   IS_MOCK_MODE,
@@ -21,11 +22,19 @@ import {
   useNovateClient,
   useNovateDealState,
   useNowSeconds,
-} from "../../lib/novate";
+} from "../lib/novate";
 
 export default function DealPanelPage() {
-  const params = useParams<{ id: string }>();
-  const { deal, isLoading, error, refresh } = useNovateDealState(params.id);
+  return (
+    <Suspense fallback={null}>
+      <DealPanelPageContent />
+    </Suspense>
+  );
+}
+
+function DealPanelPageContent() {
+  const id = useSearchParams().get("id") ?? "";
+  const { deal, isLoading, error, refresh } = useNovateDealState(id);
   const nowSec = useNowSeconds();
   const identity = useActiveIdentity();
   const client = useNovateClient();
@@ -85,7 +94,7 @@ export default function DealPanelPage() {
       : 100;
 
   const handleCopyCheckout = async () => {
-    const url = `${window.location.origin}/checkout/${deal.id}`;
+    const url = `${window.location.origin}/checkout?id=${deal.id}`;
     await navigator.clipboard.writeText(url);
     setCopiedCheckout(true);
     setTimeout(() => setCopiedCheckout(false), 2000);
@@ -238,7 +247,7 @@ export default function DealPanelPage() {
                   {copiedCheckout ? "Link copiado" : "Copiar link checkout"}
                 </button>
                 <Link
-                  href={`/checkout/${deal.id}`}
+                  href={`/checkout?id=${deal.id}`}
                   className="rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
                 >
                   Abrir checkout cliente →
@@ -398,13 +407,34 @@ export default function DealPanelPage() {
                   {buyoutCalc.ok ? (
                     <div className="space-y-1.5 rounded-xl border border-border-low bg-cream/40 p-4 text-xs">
                       <div className="flex justify-between">
-                        <span className="text-muted">
-                          Precio calculado de compra
+                        <span className="text-muted">Precio pactado</span>
+                        <span className="font-mono text-sm tabular-nums">
+                          {formatUsdc(buyoutCalc.breakdown.totalPrice)} USDC
                         </span>
+                      </div>
+                      {buyoutCalc.breakdown.paid > 0n && (
+                        <div className="flex justify-between">
+                          <span className="text-muted">
+                            Ya pagado con la compra forzosa
+                          </span>
+                          <span className="font-mono text-sm tabular-nums">
+                            {formatUsdc(buyoutCalc.breakdown.paid)} USDC
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span className="text-muted">Falta pagar</span>
                         <span className="font-mono text-sm font-bold tabular-nums">
                           {formatUsdc(buyoutCalc.breakdown.price)} USDC
                         </span>
                       </div>
+                      {projected.buyoutUnlocked && (
+                        <p className="pt-1 text-muted">
+                          Compra habilitada: la parte del operador de cada cobro
+                          va al dev hasta completar el precio, y el acuerdo ya no
+                          se puede revertir.
+                        </p>
+                      )}
                       <div className="flex justify-between">
                         <span className="text-muted">
                           Comisión Novate ({formatBpsPercent(deal.platformFeeBps)})

@@ -199,7 +199,7 @@ export default function CreateDealPage() {
           </a>
         ) : undefined,
       });
-      router.push(`/acuerdos/${deal.id}`);
+      router.push(`/acuerdo?id=${deal.id}`);
     } catch (err) {
       toast.error(parseTransactionError(err));
     } finally {

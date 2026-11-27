@@ -238,7 +238,7 @@ export function DealCard({ deal, nowSec }: { deal: Deal; nowSec: number }) {
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Link
-          href={`/acuerdos/${deal.id}`}
+          href={`/acuerdo?id=${deal.id}`}
           className="flex-1 rounded-lg border border-border-low bg-cream/60 px-3 py-2 text-center text-xs font-semibold transition hover:bg-cream"
         >
           Ver panel
@@ -253,7 +253,7 @@ export function DealCard({ deal, nowSec }: { deal: Deal; nowSec: number }) {
         )}
         {deal.status === "Active" && (
           <Link
-            href={`/checkout/${deal.id}`}
+            href={`/checkout?id=${deal.id}`}
             className="flex-1 rounded-lg bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
           >
             Ir al checkout

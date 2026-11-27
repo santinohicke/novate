@@ -53,11 +53,16 @@ pub fn validate_tiers(tiers: &[Tier]) -> Result<()> {
 pub fn buyout_price(formula: &PriceFormula, monthly_revenue: u64) -> Result<u64> {
     match formula {
         PriceFormula::Fixed { price } => Ok(*price),
+        // El tramo con el mayor `min <= ingreso` (cubre huecos y lo que pasa del último tramo);
+        // si el ingreso está debajo del primer tramo, el primero. Nunca falla: la compra forzosa
+        // necesita un precio siempre.
         PriceFormula::Tiered { tiers } => tiers
             .iter()
-            .find(|t| monthly_revenue >= t.min && monthly_revenue < t.max)
+            .rev()
+            .find(|t| monthly_revenue >= t.min)
+            .or_else(|| tiers.first())
             .map(|t| t.price)
-            .ok_or_else(|| error!(NovateError::NoMatchingTier)),
+            .ok_or_else(|| error!(NovateError::InvalidTiers)),
         PriceFormula::Multiple { multiplier } => monthly_revenue
             .checked_mul(*multiplier)
             .ok_or_else(|| error!(NovateError::MathOverflow)),
@@ -77,7 +82,11 @@ mod tests {
         let f = PriceFormula::Tiered { tiers: vec![tier(0, 1_000, 10), tier(1_000, 100_000, 20)] };
         assert_eq!(buyout_price(&f, 999).unwrap(), 10);
         assert_eq!(buyout_price(&f, 1_000).unwrap(), 20);
-        assert!(buyout_price(&f, 100_000).is_err());
+        // Por encima del último tramo: el último. Debajo del primero o en un hueco: el tramo de abajo.
+        assert_eq!(buyout_price(&f, 100_000).unwrap(), 20);
+        let g = PriceFormula::Tiered { tiers: vec![tier(100, 200, 10), tier(500, 900, 30)] };
+        assert_eq!(buyout_price(&g, 50).unwrap(), 10);
+        assert_eq!(buyout_price(&g, 300).unwrap(), 10);
     }
 
     #[test]

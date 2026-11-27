@@ -102,6 +102,8 @@ export type Deal = {
   streakRevenue: bigint;
   buyoutUnlocked: boolean;
   monthlyRevenue: bigint | null;
+  /** Parte del precio ya pagada al dev con la compra forzosa. */
+  buyoutPaid: bigint;
   totalPaid: bigint;
   totalPlatform: bigint;
   totalDev: bigint;
@@ -131,7 +133,12 @@ export type PaymentSplit = {
 };
 
 export type BuyoutBreakdown = {
+  /** Lo que paga el operador ahora (lo que falta del precio). */
   price: bigint;
+  /** Precio total pactado. */
+  totalPrice: bigint;
+  /** Ya pagado con la compra forzosa. */
+  paid: bigint;
   fee: bigint;
   devReceives: bigint;
 };

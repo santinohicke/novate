@@ -17,6 +17,8 @@ pub fn handle_revert(ctx: Context<Revert>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let deal = &mut ctx.accounts.deal;
     deal.close_periods(now)?;
+    // Si el operador ya cumplió la meta, se comprometió a comprar: no hay vuelta atrás.
+    require!(!deal.buyout_unlocked, NovateError::BuyoutUnlockedNoRevert);
     let deadline = deal
         .last_payment_at
         .checked_add(deal.inactivity_secs)

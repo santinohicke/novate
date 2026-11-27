@@ -59,7 +59,7 @@ function OperateContent() {
           </a>
         ) : undefined,
       });
-      router.push(`/acuerdos/${deal.id}`);
+      router.push(`/acuerdo?id=${deal.id}`);
     } catch (err) {
       toast.error(parseTransactionError(err));
     } finally {
@@ -168,7 +168,7 @@ function OperateContent() {
 
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/acuerdos/${deal.id}`}
+                      href={`/acuerdo?id=${deal.id}`}
                       className="rounded-xl border border-border-low bg-cream/50 px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
                     >
                       Ver detalle

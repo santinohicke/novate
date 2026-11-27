@@ -23,11 +23,14 @@ pub struct CreateDeal<'info> {
 
 pub fn validate_price(price: &PriceFormula) -> Result<()> {
     match price {
-        PriceFormula::Fixed { .. } => {}
+        PriceFormula::Fixed { price } => require!(*price > 0, NovateError::ZeroPrice),
         PriceFormula::Multiple { multiplier } => {
             require!(*multiplier >= 1, NovateError::InvalidPriceFormula);
         }
-        PriceFormula::Tiered { tiers } => validate_tiers(tiers)?,
+        PriceFormula::Tiered { tiers } => {
+            validate_tiers(tiers)?;
+            require!(tiers.iter().all(|t| t.price > 0), NovateError::ZeroPrice);
+        }
     }
     Ok(())
 }

@@ -161,7 +161,8 @@ export function projectDealState(deal: Deal, nowSec: number): ProjectedDealState
 
   const inactivityRef = deal.lastPaymentAt ?? deal.acceptedAt;
   const revertAt = inactivityRef + deal.inactivitySecs;
-  const canRevert = nowSec >= revertAt;
+  // Con la compra habilitada el operador se comprometió a comprar: no se puede revertir.
+  const canRevert = nowSec >= revertAt && !unlocked;
   const secondsUntilRevert = Math.max(0, revertAt - nowSec);
 
   return {
@@ -209,25 +210,24 @@ export function calculateBuyout(
           "El precio por niveles se calcula cuando la racha habilita la compra.",
       };
     }
-    const matched = formula.tiers.find(
-      (tier) =>
-        projectedMonthlyRevenue >= tier.min &&
-        projectedMonthlyRevenue < tier.max
-    );
+    // Igual que el program: el tramo con el mayor min <= ingreso; si no hay, el primero.
+    const matched =
+      [...formula.tiers].reverse().find((tier) => projectedMonthlyRevenue >= tier.min) ??
+      formula.tiers[0];
     if (!matched) {
-      return {
-        ok: false,
-        error: `El ingreso mensual promedio (${formatUsdc(projectedMonthlyRevenue)} USDC) está fuera de todos los tramos definidos.`,
-      };
+      return { ok: false, error: "La fórmula por niveles no tiene tramos." };
     }
     price = matched.price;
   }
 
-  const fee = (price * BigInt(deal.platformFeeBps)) / 10_000n;
-  const devReceives = price - fee;
+  // Compra forzosa: la parte del operador de cada cobro ya pagó una parte del precio.
+  const paid = deal.buyoutPaid > price ? price : deal.buyoutPaid;
+  const remaining = price - paid;
+  const fee = (remaining * BigInt(deal.platformFeeBps)) / 10_000n;
+  const devReceives = remaining - fee;
   return {
     ok: true,
-    breakdown: { price, fee, devReceives },
+    breakdown: { price: remaining, totalPrice: price, paid, fee, devReceives },
     monthlyRevenueUsed: projectedMonthlyRevenue,
   };
 }

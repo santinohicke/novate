@@ -50,9 +50,16 @@ export const NOVATE_ERROR__BUYOUT_LOCKED = 0x177f; // 6015
 export const NOVATE_ERROR__NO_MATCHING_TIER = 0x1780; // 6016
 /** InactivityNotReached: Todavía no pasó el plazo sin ventas */
 export const NOVATE_ERROR__INACTIVITY_NOT_REACHED = 0x1781; // 6017
+/** SelfAccept: El operador tiene que ser una wallet distinta del dev */
+export const NOVATE_ERROR__SELF_ACCEPT = 0x1782; // 6018
+/** BuyoutUnlockedNoRevert: La compra ya está habilitada: el acuerdo no se puede revertir */
+export const NOVATE_ERROR__BUYOUT_UNLOCKED_NO_REVERT = 0x1783; // 6019
+/** ZeroPrice: El precio de compra debe ser mayor a 0 */
+export const NOVATE_ERROR__ZERO_PRICE = 0x1784; // 6020
 
 export type NovateError =
   | typeof NOVATE_ERROR__BUYOUT_LOCKED
+  | typeof NOVATE_ERROR__BUYOUT_UNLOCKED_NO_REVERT
   | typeof NOVATE_ERROR__DEAL_NOT_ACTIVE
   | typeof NOVATE_ERROR__DEAL_NOT_OPEN
   | typeof NOVATE_ERROR__INACTIVITY_NOT_REACHED
@@ -66,15 +73,18 @@ export type NovateError =
   | typeof NOVATE_ERROR__NAME_TOO_LONG
   | typeof NOVATE_ERROR__NO_MATCHING_TIER
   | typeof NOVATE_ERROR__NOT_OPERATOR
+  | typeof NOVATE_ERROR__SELF_ACCEPT
   | typeof NOVATE_ERROR__URL_TOO_LONG
   | typeof NOVATE_ERROR__WRONG_DESTINATION
   | typeof NOVATE_ERROR__WRONG_MINT
-  | typeof NOVATE_ERROR__ZERO_AMOUNT;
+  | typeof NOVATE_ERROR__ZERO_AMOUNT
+  | typeof NOVATE_ERROR__ZERO_PRICE;
 
 let novateErrorMessages: Record<NovateError, string> | undefined;
 if (process.env.NODE_ENV !== "production") {
   novateErrorMessages = {
     [NOVATE_ERROR__BUYOUT_LOCKED]: `La compra no está habilitada`,
+    [NOVATE_ERROR__BUYOUT_UNLOCKED_NO_REVERT]: `La compra ya está habilitada: el acuerdo no se puede revertir`,
     [NOVATE_ERROR__DEAL_NOT_ACTIVE]: `El acuerdo no está Activo`,
     [NOVATE_ERROR__DEAL_NOT_OPEN]: `El acuerdo no está Abierto`,
     [NOVATE_ERROR__INACTIVITY_NOT_REACHED]: `Todavía no pasó el plazo sin ventas`,
@@ -88,10 +98,12 @@ if (process.env.NODE_ENV !== "production") {
     [NOVATE_ERROR__NAME_TOO_LONG]: `El nombre supera el máximo`,
     [NOVATE_ERROR__NO_MATCHING_TIER]: `El ingreso mensual no cae en ningún tramo`,
     [NOVATE_ERROR__NOT_OPERATOR]: `Solo el operador titular puede comprar`,
+    [NOVATE_ERROR__SELF_ACCEPT]: `El operador tiene que ser una wallet distinta del dev`,
     [NOVATE_ERROR__URL_TOO_LONG]: `La URL supera el máximo`,
     [NOVATE_ERROR__WRONG_DESTINATION]: `La cuenta de destino no pertenece a la parte del acuerdo`,
     [NOVATE_ERROR__WRONG_MINT]: `El token no coincide con el del acuerdo`,
     [NOVATE_ERROR__ZERO_AMOUNT]: `El monto debe ser mayor a 0`,
+    [NOVATE_ERROR__ZERO_PRICE]: `El precio de compra debe ser mayor a 0`,
   };
 }
 

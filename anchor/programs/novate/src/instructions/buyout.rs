@@ -3,7 +3,7 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 
 use crate::{
     errors::NovateError,
-    math::{buyout_price, split_buyout},
+    math::split_buyout,
     state::*,
 };
 
@@ -58,12 +58,15 @@ pub fn handle_buyout(ctx: Context<Buyout>) -> Result<()> {
     ctx.accounts.deal.close_periods(now)?;
     require!(ctx.accounts.deal.buyout_unlocked, NovateError::BuyoutLocked);
 
-    let price = buyout_price(&ctx.accounts.deal.price, ctx.accounts.deal.monthly_revenue)?;
-    let (fee, dev) = split_buyout(price, ctx.accounts.deal.fee_bps)?;
+    // Paga lo que falta del precio (la compra forzosa puede haber pagado una parte).
+    let remaining = ctx.accounts.deal.buyout_remaining();
+    let (fee, dev) = split_buyout(remaining, ctx.accounts.deal.fee_bps)?;
     ctx.accounts.transfer_to(&ctx.accounts.treasury_token, fee)?;
     ctx.accounts.transfer_to(&ctx.accounts.dev_token, dev)?;
 
     // Estado final: el program no acepta más instrucciones sobre este acuerdo (P12).
-    ctx.accounts.deal.status = DealStatus::Bought;
+    let deal = &mut ctx.accounts.deal;
+    deal.buyout_paid = deal.buyout_price;
+    deal.status = DealStatus::Bought;
     Ok(())
 }

@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { useCluster } from "../../components/cluster-context";
-import { SplitBreakdownCard, StatusBadge } from "../../components/deal-ui";
-import { NovateShell } from "../../components/novate-shell";
-import { parseTransactionError } from "../../lib/errors";
-import { ellipsify } from "../../lib/explorer";
+import { useCluster } from "../components/cluster-context";
+import { SplitBreakdownCard, StatusBadge } from "../components/deal-ui";
+import { NovateShell } from "../components/novate-shell";
+import { parseTransactionError } from "../lib/errors";
+import { ellipsify } from "../lib/explorer";
 import {
   IS_MOCK_MODE,
   USDC_UNIT,
@@ -18,13 +19,21 @@ import {
   useActiveIdentity,
   useNovateClient,
   useNovateDealState,
-} from "../../lib/novate";
+} from "../lib/novate";
 
 const QUICK_AMOUNTS = ["10", "50", "100", "250"];
 
 export default function CheckoutPage() {
-  const params = useParams<{ id: string }>();
-  const { deal, isLoading, error } = useNovateDealState(params.id);
+  return (
+    <Suspense fallback={null}>
+      <CheckoutPageContent />
+    </Suspense>
+  );
+}
+
+function CheckoutPageContent() {
+  const id = useSearchParams().get("id") ?? "";
+  const { deal, isLoading, error } = useNovateDealState(id);
   const identity = useActiveIdentity();
   const client = useNovateClient();
   const { getExplorerUrl } = useCluster();
@@ -256,7 +265,7 @@ export default function CheckoutPage() {
                 </p>
               )}
               <Link
-                href={`/acuerdos/${deal.id}`}
+                href={`/acuerdo?id=${deal.id}`}
                 className="inline-block font-semibold underline underline-offset-2"
               >
                 Ver impacto en el panel del acuerdo →
@@ -267,7 +276,7 @@ export default function CheckoutPage() {
 
         <div className="flex items-center justify-between text-xs">
           <Link
-            href={`/acuerdos/${deal.id}`}
+            href={`/acuerdo?id=${deal.id}`}
             className="font-semibold text-muted underline underline-offset-2 hover:text-foreground"
           >
             ← Volver al panel del acuerdo

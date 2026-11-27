@@ -143,6 +143,7 @@ export function mapOnchainDeal(account: Account<CodamaDeal>): Deal {
     streakRevenue: data.streakRevenue,
     buyoutUnlocked: data.buyoutUnlocked,
     monthlyRevenue,
+    buyoutPaid: data.buyoutPaid,
     totalPaid: data.totalPaid,
     totalPlatform: data.totalPlatform,
     totalDev: data.totalDev,
@@ -152,10 +153,7 @@ export function mapOnchainDeal(account: Account<CodamaDeal>): Deal {
   };
 
   if (status === "Bought") {
-    const calc = calculateBuyout(deal, monthlyRevenue);
-    if (calc.ok) {
-      deal.boughtPrice = calc.breakdown.price;
-    }
+    deal.boughtPrice = data.buyoutPrice;
   }
 
   return deal;
@@ -357,6 +355,10 @@ export function createOnchainNovateClient({
         throw new Error("La dirección del acuerdo no es válida.");
       }
       const dealAddr = address(id);
+      const current = await fetchDeal(rpc, dealAddr);
+      if (current.data.dev === activeSigner.address) {
+        throw new Error("El operador tiene que ser una wallet distinta del dev.");
+      }
       const ix = getAcceptDealInstruction({
         operator: activeSigner,
         deal: dealAddr,
@@ -457,6 +459,8 @@ export function createOnchainNovateClient({
       if (onchain.data.operator !== activeSigner.address) {
         throw new Error("Solo el operador titular puede ejecutar la compra.");
       }
+      const before = mapOnchainDeal(onchain);
+      const preCalc = calculateBuyout(before, before.monthlyRevenue);
 
       const mint = onchain.data.mint;
       const [operatorToken, treasuryToken, devToken] = await Promise.all([
@@ -498,10 +502,9 @@ export function createOnchainNovateClient({
         commitment: "confirmed",
       });
       const deal = mapOnchainDeal(fetched);
-      const buyoutCalc = calculateBuyout(deal, deal.monthlyRevenue);
-      const buyout: BuyoutBreakdown = buyoutCalc.ok
-        ? buyoutCalc.breakdown
-        : { price: 0n, fee: 0n, devReceives: 0n };
+      const buyout: BuyoutBreakdown = preCalc.ok
+        ? preCalc.breakdown
+        : { price: 0n, totalPrice: 0n, paid: 0n, fee: 0n, devReceives: 0n };
 
       await onMutated?.(deal.id);
       return { deal, signature, buyout };

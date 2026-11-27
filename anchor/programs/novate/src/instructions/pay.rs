@@ -56,11 +56,18 @@ pub fn handle_pay(ctx: Context<Pay>, amount: u64) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     ctx.accounts.deal.close_periods(now)?;
 
-    let (fee, dev, operator) = split_payment(
+    let (fee, mut dev, mut operator) = split_payment(
         amount,
         ctx.accounts.deal.fee_bps,
         ctx.accounts.deal.split_dev_bps,
     )?;
+    // Compra forzosa: con la compra habilitada, la parte del operador va al dev hasta completar el precio.
+    let mut redirected = 0;
+    if ctx.accounts.deal.buyout_unlocked {
+        redirected = operator.min(ctx.accounts.deal.buyout_remaining());
+        operator -= redirected;
+        dev = dev.checked_add(redirected).ok_or(NovateError::MathOverflow)?;
+    }
     ctx.accounts.transfer_to(&ctx.accounts.treasury_token, fee)?;
     ctx.accounts.transfer_to(&ctx.accounts.dev_token, dev)?;
     ctx.accounts.transfer_to(&ctx.accounts.operator_token, operator)?;
@@ -78,5 +85,12 @@ pub fn handle_pay(ctx: Context<Pay>, amount: u64) -> Result<()> {
         .total_operator
         .checked_add(operator)
         .ok_or(NovateError::MathOverflow)?;
+    if redirected > 0 {
+        deal.buyout_paid = deal.buyout_paid.checked_add(redirected).ok_or(NovateError::MathOverflow)?;
+        if deal.buyout_remaining() == 0 {
+            // Precio completo: el operador queda como dueño y termina la intervención de Novate.
+            deal.status = DealStatus::Bought;
+        }
+    }
     Ok(())
 }

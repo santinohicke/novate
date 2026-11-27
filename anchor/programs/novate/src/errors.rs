@@ -38,4 +38,10 @@ pub enum NovateError {
     NoMatchingTier,
     #[msg("Todavía no pasó el plazo sin ventas")]
     InactivityNotReached,
+    #[msg("El operador tiene que ser una wallet distinta del dev")]
+    SelfAccept,
+    #[msg("La compra ya está habilitada: el acuerdo no se puede revertir")]
+    BuyoutUnlockedNoRevert,
+    #[msg("El precio de compra debe ser mayor a 0")]
+    ZeroPrice,
 }

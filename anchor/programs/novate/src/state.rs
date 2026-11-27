@@ -3,6 +3,7 @@ use anchor_lang::prelude::*;
 use crate::{
     constants::{MAX_NAME_LEN, MAX_TIERS, MAX_URL_LEN},
     errors::NovateError,
+    math::buyout_price,
 };
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
@@ -99,6 +100,10 @@ pub struct Deal {
     pub buyout_unlocked: bool,
     /// Promedio de la racha que habilitó la compra; lo usan las fórmulas de precio.
     pub monthly_revenue: u64,
+    /// Precio de compra, fijado al habilitarse la compra.
+    pub buyout_price: u64,
+    /// Parte del precio ya pagada al dev con la parte del operador de cada cobro (compra forzosa).
+    pub buyout_paid: u64,
 
     // Totales para el panel (P14).
     pub total_paid: u64,
@@ -145,8 +150,14 @@ impl Deal {
             if self.streak >= self.required_streak {
                 self.buyout_unlocked = true;
                 self.monthly_revenue = self.streak_revenue / self.required_streak as u64;
+                self.buyout_price = buyout_price(&self.price, self.monthly_revenue)?;
             }
         }
         Ok(())
+    }
+
+    /// Lo que falta pagar del precio de compra.
+    pub fn buyout_remaining(&self) -> u64 {
+        self.buyout_price.saturating_sub(self.buyout_paid)
     }
 }

@@ -31,6 +31,7 @@ type SerializedDeal = Omit<
   | "totalDev"
   | "totalOperator"
   | "boughtPrice"
+  | "buyoutPaid"
   | "priceFormula"
   | "events"
 > & {
@@ -44,6 +45,7 @@ type SerializedDeal = Omit<
   totalDev: string;
   totalOperator: string;
   boughtPrice: string | null;
+  buyoutPaid: string;
   priceFormula:
     | { kind: "fixed"; amount: string }
     | {
@@ -78,6 +80,7 @@ function serializeDeal(deal: Deal): SerializedDeal {
     totalDev: deal.totalDev.toString(),
     totalOperator: deal.totalOperator.toString(),
     boughtPrice: deal.boughtPrice?.toString() ?? null,
+    buyoutPaid: deal.buyoutPaid.toString(),
     priceFormula:
       deal.priceFormula.kind === "fixed"
         ? { kind: "fixed", amount: deal.priceFormula.amount.toString() }
@@ -115,6 +118,7 @@ function deserializeDeal(raw: SerializedDeal): Deal {
     totalDev: BigInt(raw.totalDev),
     totalOperator: BigInt(raw.totalOperator),
     boughtPrice: raw.boughtPrice !== null ? BigInt(raw.boughtPrice) : null,
+    buyoutPaid: BigInt(raw.buyoutPaid ?? "0"),
     priceFormula:
       raw.priceFormula.kind === "fixed"
         ? { kind: "fixed", amount: BigInt(raw.priceFormula.amount) }
@@ -313,6 +317,7 @@ export const novateMockClient: NovateClient = {
       totalDev: 0n,
       totalOperator: 0n,
       boughtPrice: null,
+      buyoutPaid: 0n,
       events: [
         {
           id: `ev-${nextDealNum.toString()}-1`,
@@ -339,6 +344,9 @@ export const novateMockClient: NovateClient = {
       throw new Error(
         "Este acuerdo ya fue aceptado o cerrado y no admite un nuevo operador."
       );
+    }
+    if (target.dev === operatorAddress) {
+      throw new Error("El operador tiene que ser una wallet distinta del dev.");
     }
 
     const nowSec = nowSeconds();
@@ -387,10 +395,25 @@ export const novateMockClient: NovateClient = {
       afterLazyClose.platformFeeBps,
       afterLazyClose.splitDevBps
     );
+    // Compra forzosa: con la compra habilitada, la parte del operador paga el precio.
+    let forcedComplete = false;
+    if (afterLazyClose.buyoutUnlocked) {
+      const calc = calculateBuyout(afterLazyClose, afterLazyClose.monthlyRevenue);
+      if (calc.ok) {
+        const redirected =
+          split.operator < calc.breakdown.price ? split.operator : calc.breakdown.price;
+        split.operator -= redirected;
+        split.dev += redirected;
+        afterLazyClose.buyoutPaid += redirected;
+        forcedComplete = redirected > 0n && redirected === calc.breakdown.price;
+        if (forcedComplete) afterLazyClose.boughtPrice = calc.breakdown.totalPrice;
+      }
+    }
     const signature = fakeSignature("Pay");
 
     const updated: Deal = {
       ...afterLazyClose,
+      status: forcedComplete ? "Bought" : afterLazyClose.status,
       lastPaymentAt: nowSec,
       currentPeriodRevenue: afterLazyClose.currentPeriodRevenue + amount,
       totalPaid: afterLazyClose.totalPaid + amount,
@@ -450,7 +473,8 @@ export const novateMockClient: NovateClient = {
     const updated: Deal = {
       ...afterLazyClose,
       status: "Bought",
-      boughtPrice: buyout.price,
+      boughtPrice: buyout.totalPrice,
+      buyoutPaid: buyout.totalPrice,
       totalPlatform: afterLazyClose.totalPlatform + buyout.fee,
       totalDev: afterLazyClose.totalDev + buyout.devReceives,
       events: [
@@ -485,6 +509,9 @@ export const novateMockClient: NovateClient = {
 
     const nowSec = nowSeconds();
     const projected = projectDealState(target, nowSec);
+    if (projected.buyoutUnlocked) {
+      throw new Error("La compra ya está habilitada: el acuerdo no se puede revertir.");
+    }
     if (!projected.canRevert) {
       throw new Error(
         `Todavía no venció el plazo sin ventas (faltan ${projected.secondsUntilRevert} s).`
