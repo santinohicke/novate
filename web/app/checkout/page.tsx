@@ -1,20 +1,39 @@
 "use client";
 
+import { ArrowLeft, ArrowRight, BadgeCheck, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useCluster } from "../components/cluster-context";
-import { SplitBreakdownCard, StatusBadge } from "../components/deal-ui";
+import {
+  SplitBreakdownCard,
+  StatusBadge,
+  useSigningPhase,
+} from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
-import { parseTransactionError } from "../lib/errors";
-import { ellipsify } from "../lib/explorer";
-import { t, useLanguage } from "../lib/i18n";
+import {
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Field,
+  FilterChip,
+  Input,
+  InsetSurface,
+  SigningStatusBanner,
+  Skeleton,
+  buttonVariants,
+  signingPhaseLabel,
+} from "../components/ui";
 import {
   buildReturnUrlWithTx,
   parseCheckoutAmount,
   parseCheckoutReturnUrl,
 } from "../lib/checkout-params";
+import { parseTransactionError } from "../lib/errors";
+import { ellipsify } from "../lib/explorer";
+import { t, useLanguage } from "../lib/i18n";
 import {
   IS_MOCK_MODE,
   USDC_UNIT,
@@ -46,6 +65,7 @@ function CheckoutPageContent() {
   const client = useNovateClient();
   const { getExplorerUrl } = useCluster();
   const { lang } = useLanguage();
+  const signing = useSigningPhase();
 
   const [amountInput, setAmountInput] = useState("100");
   const [isPaying, setIsPaying] = useState(false);
@@ -88,8 +108,9 @@ function CheckoutPageContent() {
   if (isLoading && !deal) {
     return (
       <NovateShell>
-        <div className="rounded-2xl border border-border-low bg-card p-8 text-center text-sm text-muted">
-          {t(lang, "Loading checkout...", "Cargando checkout del acuerdo...")}
+        <div className="mx-auto max-w-xl space-y-5">
+          <Skeleton className="h-14 w-64" />
+          <Skeleton className="h-[460px] w-full rounded-2xl" />
         </div>
       </NovateShell>
     );
@@ -98,25 +119,43 @@ function CheckoutPageContent() {
   if (!deal) {
     return (
       <NovateShell>
-        <div className="space-y-3 rounded-2xl border border-border-low bg-card p-8 text-center">
-          <h1 className="text-lg font-bold">
-            {t(lang, "Deal not found", "Acuerdo no encontrado")}
-          </h1>
-          {error != null && (
-            <p className="text-xs text-destructive">
-              {parseTransactionError(error, lang)}
-            </p>
-          )}
-          <Link
-            href="/explorar"
-            className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-          >
-            {t(lang, "Back to Explore", "Volver a Explorar")}
-          </Link>
-        </div>
+        <Card className="mx-auto max-w-lg p-8 text-center">
+          <div className="space-y-4">
+            <h1 className="font-display text-xl font-bold text-foreground">
+              {t(lang, "Deal not found", "Acuerdo no encontrado")}
+            </h1>
+            {error != null && (
+              <p
+                role="alert"
+                className="text-sm font-medium text-status-danger-fg"
+              >
+                {parseTransactionError(error, lang)}
+              </p>
+            )}
+            <div>
+              <Link
+                href="/explorar"
+                className={buttonVariants({ variant: "primary", size: "md" })}
+              >
+                {t(lang, "Back to Explore", "Volver a Explorar")}
+              </Link>
+            </div>
+          </div>
+        </Card>
       </NovateShell>
     );
   }
+
+  const amountError =
+    fixedAmount === null &&
+    amountInput.trim().length > 0 &&
+    (parsedAmount === null || parsedAmount <= 0n)
+      ? t(
+          lang,
+          "Enter a valid amount greater than 0 USDC.",
+          "Ingresá un monto válido mayor a 0 USDC."
+        )
+      : undefined;
 
   const canPay =
     deal.status === "Active" &&
@@ -149,10 +188,8 @@ function CheckoutPageContent() {
 
     setIsPaying(true);
     try {
-      const res = await client.payDeal(
-        deal.id,
-        identity.address,
-        parsedAmount
+      const res = await signing.run(() =>
+        client.payDeal(deal.id, identity.address!, parsedAmount)
       );
       setLastSignature(res.signature);
       toast.success(
@@ -171,29 +208,30 @@ function CheckoutPageContent() {
 
   return (
     <NovateShell>
-      <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {t(lang, "Customer Checkout (USDC)", "Checkout del Cliente (USDC)")}
-            </p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight">
+      <div className="mx-auto max-w-xl space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {deal.productName}
             </h1>
             <a
               href={deal.productUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-muted underline underline-offset-2 hover:text-foreground"
+              className="inline-flex items-center gap-1 break-all text-sm text-muted-foreground underline hover:text-foreground"
             >
-              {deal.productUrl}
+              <span>{deal.productUrl}</span>
+              <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
             </a>
           </div>
           <StatusBadge status={deal.status} lang={lang} />
         </div>
 
         {deal.status !== "Active" && (
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+          <InsetSurface
+            role="status"
+            className="border-status-danger-border bg-status-danger-bg text-sm font-medium text-status-danger-fg"
+          >
             {deal.status === "Open" &&
               t(
                 lang,
@@ -212,199 +250,284 @@ function CheckoutPageContent() {
                 "This deal was Reverted due to inactivity.",
                 "Este acuerdo fue Revertido por falta de ventas. No admite más cobros."
               )}
-          </div>
+          </InsetSurface>
         )}
 
-        <form
-          onSubmit={handlePay}
-          className="space-y-5 rounded-2xl border border-border-low bg-card p-6"
-        >
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <label htmlFor="payAmount" className="font-semibold">
-                  {t(lang, "Amount to pay in USDC", "Monto a pagar en USDC")}
-                </label>
-                {fixedAmount !== null && (
-                  <span className="rounded-md border border-border-low bg-cream/70 px-2 py-0.5 text-[11px] font-semibold text-foreground">
-                    {t(lang, "Fixed amount", "Monto fijo")}
-                  </span>
-                )}
-              </div>
-              <span className="font-mono text-muted">
-                {t(lang, "Customer:", "Cliente:")}{" "}
-                {identity.address
-                  ? ellipsify(identity.address, 4)
-                  : t(lang, "Disconnected", "Sin conectar")}
-              </span>
-            </div>
-            <input
-              id="payAmount"
-              type="text"
-              inputMode="decimal"
-              value={effectiveAmountInput}
-              onChange={(e) => {
-                if (fixedAmount === null) {
-                  setAmountInput(e.target.value);
-                }
-              }}
-              readOnly={fixedAmount !== null}
-              disabled={deal.status !== "Active" || fixedAmount !== null}
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono text-2xl font-bold tabular-nums outline-none transition focus:border-foreground disabled:cursor-not-allowed disabled:bg-cream/40 disabled:text-foreground/85"
-            />
-            {fixedAmount === null && (
-              <div className="flex flex-wrap gap-2">
-                {QUICK_AMOUNTS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    disabled={deal.status !== "Active"}
-                    onClick={() => setAmountInput(preset)}
-                    className="cursor-pointer rounded-lg border border-border-low bg-cream/60 px-3 py-1 text-xs font-semibold transition hover:bg-cream disabled:opacity-40"
-                  >
-                    {preset} USDC
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {split ? (
-            <SplitBreakdownCard
-              split={split}
-              platformFeeBps={deal.platformFeeBps}
-              splitDevBps={deal.splitDevBps}
-              title={t(
-                lang,
-                "Split preview before confirming",
-                "Vista previa del reparto antes de confirmar"
-              )}
-              lang={lang}
-            />
-          ) : (
-            <div className="rounded-xl border border-border-low bg-cream/30 p-4 text-xs text-muted">
-              {t(
-                lang,
-                "Enter a valid amount > 0 to preview the exact split.",
-                "Ingresá un monto válido mayor a 0 para ver cómo se divide tu pago."
-              )}
-            </div>
-          )}
-
-          <div className="space-y-1 rounded-xl border border-border-low bg-cream/25 p-3 text-xs text-muted">
-            <p className="font-semibold text-foreground">
-              {t(
-                lang,
-                "Destination accounts verified against the deal (ATAs):",
-                "Cuentas de destino verificadas contra el acuerdo (ATAs):"
-              )}
-            </p>
-            <p className="font-mono">
-              {t(lang, "Platform:", "Plataforma:")} {ellipsify(deal.treasury, 6)}
-            </p>
-            <p className="font-mono">Dev: {ellipsify(deal.dev, 6)}</p>
-            <p className="font-mono">
-              {t(lang, "Operator:", "Operador:")}{" "}
-              {deal.operator
-                ? ellipsify(deal.operator, 6)
-                : t(lang, "Unassigned", "Sin asignar")}
-            </p>
-            <p className="font-mono">
-              {t(lang, "USDC Mint:", "Token USDC:")} {ellipsify(deal.mint, 6)}
-            </p>
-          </div>
-
-          {!identity.address && deal.status === "Active" && (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-              {t(
-                lang,
-                "Connect your wallet top-right to pay in USDC.",
-                "Conectá tu wallet arriba a la derecha para pagar en USDC."
-              )}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={!canPay || isPaying}
-            className="w-full cursor-pointer rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
-          >
-            {isPaying
-              ? t(lang, "Processing payment...", "Procesando cobro...")
-              : !identity.address
-                ? t(lang, "Connect wallet to pay", "Conectá wallet para pagar")
-                : split
-                  ? `${t(lang, "Pay", "Pagar")} ${formatUsdc(split.gross, { lang })} USDC`
-                  : t(lang, "Pay in USDC", "Pagar en USDC")}
-          </button>
-
-          {lastSignature && (
-            <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
-              <p className="font-bold text-emerald-700 dark:text-emerald-300">
-                {t(
-                  lang,
-                  "Payment recorded successfully",
-                  "Cobro registrado correctamente"
-                )}
-              </p>
-              {IS_MOCK_MODE ? (
-                <p className="font-mono text-muted">
-                  {t(lang, "Signature (simulated):", "Firma (simulada):")} {lastSignature}
-                </p>
-              ) : (
-                <p>
-                  <a
-                    href={getExplorerUrl(`/tx/${lastSignature}`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono underline underline-offset-2"
-                  >
-                    {t(lang, "Verify on Solana", "Verificar en Solana")} (
-                    {ellipsify(lastSignature, 6)})
-                  </a>
-                </p>
-              )}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                {returnTarget && (
-                  <a
-                    href={buildReturnUrlWithTx(
-                      returnTarget.url,
-                      lastSignature
-                    )}
-                    className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-                  >
-                    {t(
-                      lang,
-                      `Back to ${returnTarget.domain}`,
-                      `Volver a ${returnTarget.domain}`
-                    )}{" "}
-                    →
-                  </a>
-                )}
-                <Link
-                  href={`/acuerdo?id=${deal.id}`}
-                  className="inline-block font-semibold underline underline-offset-2"
+        <Card>
+          <CardContent className="p-5 sm:p-6">
+            <form onSubmit={handlePay} className="space-y-5">
+              <div className="space-y-2.5">
+                <Field
+                  id="payAmount"
+                  label={t(lang, "Amount to pay (USDC)", "Monto a pagar (USDC)")}
+                  labelAside={
+                    <span className="inline-flex items-center gap-2">
+                      {fixedAmount !== null && (
+                        <Chip size="sm">
+                          {t(lang, "Fixed amount", "Monto fijo")}
+                        </Chip>
+                      )}
+                      <span>
+                        {t(lang, "Customer:", "Cliente:")}{" "}
+                        <span
+                          className={
+                            identity.address
+                              ? "font-mono tabular-nums text-foreground"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {identity.address
+                            ? ellipsify(identity.address, 4)
+                            : t(lang, "Disconnected", "Sin conectar")}
+                        </span>
+                      </span>
+                    </span>
+                  }
+                  error={amountError}
                 >
+                  {({ id: fieldId, describedBy, invalid }) => (
+                    <Input
+                      id={fieldId}
+                      type="text"
+                      inputMode="decimal"
+                      invalid={invalid}
+                      aria-describedby={describedBy}
+                      value={effectiveAmountInput}
+                      onChange={(e) => {
+                        if (fixedAmount === null) {
+                          setAmountInput(e.target.value);
+                        }
+                      }}
+                      readOnly={fixedAmount !== null}
+                      disabled={deal.status !== "Active" || fixedAmount !== null}
+                      className="min-h-14 px-4 py-3 font-display text-3xl font-bold tabular-nums"
+                    />
+                  )}
+                </Field>
+
+                {fixedAmount === null && (
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_AMOUNTS.map((preset) => (
+                      <FilterChip
+                        key={preset}
+                        active={amountInput.trim() === preset}
+                        disabled={deal.status !== "Active"}
+                        onClick={() => setAmountInput(preset)}
+                      >
+                        <span className="tabular-nums">{preset} USDC</span>
+                      </FilterChip>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {split ? (
+                <SplitBreakdownCard
+                  split={split}
+                  platformFeeBps={deal.platformFeeBps}
+                  splitDevBps={deal.splitDevBps}
+                  title={t(
+                    lang,
+                    "Split preview before confirming",
+                    "Vista previa del reparto antes de confirmar"
+                  )}
+                  lang={lang}
+                />
+              ) : (
+                <InsetSurface className="text-sm text-muted-foreground">
                   {t(
                     lang,
-                    "View impact in deal dashboard →",
-                    "Ver impacto en el panel del acuerdo →"
+                    "Enter a valid amount > 0 to preview the exact split.",
+                    "Ingresá un monto válido mayor a 0 para ver cómo se divide tu pago."
                   )}
-                </Link>
-              </div>
-            </div>
-          )}
-        </form>
+                </InsetSurface>
+              )}
 
-        <div className="flex items-center justify-between text-xs">
+              <InsetSurface className="space-y-1.5 text-xs text-muted-foreground">
+                <p className="font-semibold text-foreground">
+                  {t(
+                    lang,
+                    "Destination accounts verified against the deal (ATAs):",
+                    "Cuentas de destino verificadas contra el acuerdo (ATAs):"
+                  )}
+                </p>
+                <div className="grid gap-1 sm:grid-cols-2">
+                  <p>
+                    {t(lang, "Platform:", "Plataforma:")}{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {ellipsify(deal.treasury, 6)}
+                    </span>
+                  </p>
+                  <p>
+                    Dev:{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {ellipsify(deal.dev, 6)}
+                    </span>
+                  </p>
+                  <p>
+                    {t(lang, "Operator:", "Operador:")}{" "}
+                    <span
+                      className={
+                        deal.operator
+                          ? "font-mono tabular-nums text-foreground"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {deal.operator
+                        ? ellipsify(deal.operator, 6)
+                        : t(lang, "Unassigned", "Sin asignar")}
+                    </span>
+                  </p>
+                  <p>
+                    {t(lang, "USDC Mint:", "Token USDC:")}{" "}
+                    <span className="font-mono tabular-nums text-foreground">
+                      {ellipsify(deal.mint, 6)}
+                    </span>
+                  </p>
+                </div>
+              </InsetSurface>
+
+              {!identity.address && deal.status === "Active" && (
+                <InsetSurface className="border-status-waiting-border bg-status-waiting-bg text-xs font-medium text-status-waiting-fg">
+                  {t(
+                    lang,
+                    "Connect your wallet top-right to pay in USDC.",
+                    "Conectá tu wallet arriba a la derecha para pagar en USDC."
+                  )}
+                </InsetSurface>
+              )}
+
+              <SigningStatusBanner phase={signing.phase} lang={lang} />
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={isPaying}
+                loadingText={
+                  signingPhaseLabel(signing.phase, lang) ||
+                  t(lang, "Processing payment…", "Procesando cobro…")
+                }
+                disabled={!canPay || isPaying}
+                className="w-full"
+              >
+                {!identity.address
+                  ? t(lang, "Connect wallet to pay", "Conectá wallet para pagar")
+                  : split
+                    ? `${t(lang, "Pay", "Pagar")} ${formatUsdc(split.gross, { lang })} USDC`
+                    : t(lang, "Pay in USDC", "Pagar en USDC")}
+              </Button>
+
+              {lastSignature && (
+                <InsetSurface
+                  role="status"
+                  className="space-y-3 border-status-active-border bg-status-active-bg p-4"
+                >
+                  <div className="flex items-center gap-2 font-semibold text-status-active-fg">
+                    <BadgeCheck
+                      size={18}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span className="text-sm">
+                      {t(
+                        lang,
+                        "Payment recorded successfully",
+                        "Cobro registrado correctamente"
+                      )}
+                    </span>
+                  </div>
+
+                  {IS_MOCK_MODE ? (
+                    <p className="font-mono text-xs tabular-nums text-foreground">
+                      {t(lang, "Signature (simulated):", "Firma (simulada):")}{" "}
+                      {lastSignature}
+                    </p>
+                  ) : (
+                    <p className="text-xs">
+                      <a
+                        href={getExplorerUrl(`/tx/${lastSignature}`)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-medium text-status-active-fg underline"
+                      >
+                        <span>
+                          {t(lang, "Verify on Solana", "Verificar en Solana")}
+                        </span>
+                        <span className="font-mono tabular-nums">
+                          ({ellipsify(lastSignature, 6)})
+                        </span>
+                        <ExternalLink
+                          size={12}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    {returnTarget && (
+                      <a
+                        href={buildReturnUrlWithTx(
+                          returnTarget.url,
+                          lastSignature
+                        )}
+                        className={buttonVariants({
+                          variant: "secondary",
+                          size: "sm",
+                        })}
+                      >
+                        <span>
+                          {t(
+                            lang,
+                            `Back to ${returnTarget.domain}`,
+                            `Volver a ${returnTarget.domain}`
+                          )}
+                        </span>
+                        <ArrowRight
+                          size={14}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    )}
+                    <Link
+                      href={`/acuerdo?id=${deal.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-status-active-fg underline"
+                    >
+                      <span>
+                        {t(
+                          lang,
+                          "View impact in deal dashboard",
+                          "Ver impacto en el panel del acuerdo"
+                        )}
+                      </span>
+                      <ArrowRight
+                        size={13}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </div>
+                </InsetSurface>
+              )}
+            </form>
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
           <Link
             href={`/acuerdo?id=${deal.id}`}
-            className="font-semibold text-muted underline underline-offset-2 hover:text-foreground"
+            className="inline-flex items-center gap-1.5 font-semibold text-foreground underline hover:text-accent-ink"
           >
-            ← {t(lang, "Back to deal dashboard", "Volver al panel del acuerdo")}
+            <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
+            <span>
+              {t(lang, "Back to deal dashboard", "Volver al panel del acuerdo")}
+            </span>
           </Link>
           {footerSampleSplit && (
-            <span className="text-muted">
+            <span className="tabular-nums">
               100 USDC = {formatUsdc(footerSampleSplit.fee, { lang })}{" "}
               {t(lang, "platform", "plataforma")} /{" "}
               {formatUsdc(footerSampleSplit.dev, { lang })} dev /{" "}

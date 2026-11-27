@@ -1,7 +1,24 @@
 "use client";
 
+import {
+  ArrowRight,
+  ChevronDown,
+  Image as ImageIcon,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import { useState, type ChangeEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+} from "react";
 import { t } from "../lib/i18n";
 import {
   categoryLabel,
@@ -10,7 +27,6 @@ import {
   formatUsdc,
   formulaLabel,
   parseUsdcToUnits,
-  statusLabel,
   utf8ByteLength,
   validateNegotiableTerms,
   type AppLang,
@@ -22,6 +38,74 @@ import {
   type PriceFormula,
 } from "../lib/novate";
 import { uploadImage, type UploadWallet } from "../lib/upload";
+import {
+  Button,
+  Card,
+  Chip,
+  Field,
+  FilterChip,
+  Input,
+  InsetSurface,
+  StatusChip,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type SigningPhase,
+} from "./ui";
+
+const SIGNING_CONFIRM_DELAY_MS = 1800;
+
+/**
+ * Coordina las fases visibles de firma ("Esperando la firma de tu wallet…" ->
+ * "Confirmando en Solana…") alrededor de llamadas `NovateClient` sin modificar `lib/`.
+ */
+export function useSigningPhase() {
+  const [phase, setPhase] = useState<SigningPhase>("idle");
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearTimer, [clearTimer]);
+
+  const start = useCallback(() => {
+    clearTimer();
+    setPhase("awaiting_signature");
+    timerRef.current = setTimeout(() => {
+      setPhase((current) =>
+        current === "awaiting_signature" ? "confirming" : current
+      );
+      timerRef.current = null;
+    }, SIGNING_CONFIRM_DELAY_MS);
+  }, [clearTimer]);
+
+  const finish = useCallback(() => {
+    clearTimer();
+    setPhase("idle");
+  }, [clearTimer]);
+
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>): Promise<T> => {
+      start();
+      try {
+        return await fn();
+      } finally {
+        finish();
+      }
+    },
+    [start, finish]
+  );
+
+  return { phase, start, finish, run };
+}
 
 export function CoverImage({
   src,
@@ -38,21 +122,33 @@ export function CoverImage({
   const trimmed = src.trim();
   const isLoaded = trimmed.length > 0 && loadedSrc === trimmed;
   const hasFailed = failedSrc === trimmed;
-  const heightClass = size === "detail" ? "h-56 md:h-72" : "h-40";
+  const ratioClass =
+    size === "detail"
+      ? "aspect-video max-h-80 w-full"
+      : "aspect-video w-full";
 
   return (
     <div
-      className={`relative w-full overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${heightClass}`}
+      className={`relative overflow-hidden bg-surface bg-[radial-gradient(ellipse_at_top_left,var(--accent-soft),transparent_70%)] ${ratioClass}`}
     >
+      {(!trimmed || hasFailed) && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center text-muted-foreground/35"
+        >
+          <ImageIcon size={size === "detail" ? 36 : 26} strokeWidth={1.5} />
+        </div>
+      )}
       {trimmed.length > 0 && !hasFailed && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={trimmed}
           alt={alt}
           loading="lazy"
+          decoding="async"
           onLoad={() => setLoadedSrc(trimmed)}
           onError={() => setFailedSrc(trimmed)}
-          className={`h-full w-full object-cover transition-opacity duration-300 ${
+          className={`h-full w-full object-cover transition-opacity duration-200 ease-out motion-reduce:transition-none ${
             isLoaded ? "opacity-100" : "opacity-0"
           }`}
         />
@@ -68,11 +164,7 @@ export function CategoryBadge({
   category: DealCategory;
   lang: AppLang;
 }) {
-  return (
-    <span className="inline-flex items-center rounded-md border border-border-low bg-cream/70 px-2 py-0.5 text-[11px] font-medium text-foreground">
-      {categoryLabel(category, lang)}
-    </span>
-  );
+  return <Chip size="sm">{categoryLabel(category, lang)}</Chip>;
 }
 
 export function StatusBadge({
@@ -82,23 +174,7 @@ export function StatusBadge({
   status: DealStatus;
   lang?: AppLang;
 }) {
-  const styles: Record<DealStatus, string> = {
-    Open: "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-300",
-    Active:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
-    Bought:
-      "border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-300",
-    Reverted:
-      "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300",
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[status]}`}
-    >
-      {statusLabel(status, lang)}
-    </span>
-  );
+  return <StatusChip status={status} lang={lang} />;
 }
 
 export function FormulaBreakdown({
@@ -110,9 +186,9 @@ export function FormulaBreakdown({
 }) {
   if (formula.kind === "fixed") {
     return (
-      <p className="text-sm font-medium">
+      <p className="text-sm font-medium text-foreground">
         {t(lang, "Fixed price:", "Precio fijo:")}{" "}
-        <span className="font-mono font-semibold">
+        <span className="font-semibold tabular-nums">
           {formatUsdc(formula.amount, { lang })} USDC
         </span>
       </p>
@@ -121,58 +197,132 @@ export function FormulaBreakdown({
 
   if (formula.kind === "multiple") {
     return (
-      <p className="text-sm font-medium">
+      <p className="text-sm font-medium text-foreground">
         {t(lang, "Multiple:", "Múltiplo:")}{" "}
-        <span className="font-mono font-semibold">x{formula.multiplier}</span>{" "}
-        {t(
-          lang,
-          "of average streak monthly revenue",
-          "del ingreso mensual promedio de la racha"
-        )}
+        <span className="font-semibold tabular-nums">
+          {formula.multiplier}x
+        </span>{" "}
+        <span className="text-muted-foreground">
+          {t(
+            lang,
+            "of average streak monthly revenue",
+            "del ingreso mensual promedio de la racha"
+          )}
+        </span>
       </p>
     );
   }
 
   return (
-    <div className="space-y-1.5">
-      <p className="text-xs font-medium text-muted">
+    <div className="space-y-2">
+      <p className="text-xs font-medium text-muted-foreground">
         {t(
           lang,
           "Monthly revenue tiers [min, max):",
           "Tabla por niveles de ingreso mensual [mín, máx):"
         )}
       </p>
-      <div className="overflow-hidden rounded-lg border border-border-low">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-cream/60 text-muted">
-            <tr>
-              <th className="px-3 py-1.5 font-medium">
-                {t(lang, "From (incl.)", "Desde (incl.)")}
-              </th>
-              <th className="px-3 py-1.5 font-medium">
-                {t(lang, "To (excl.)", "Hasta (excl.)")}
-              </th>
-              <th className="px-3 py-1.5 text-right font-medium">
-                {t(lang, "Price", "Precio")}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-low">
+      <TableContainer>
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>{t(lang, "From (incl.)", "Desde (incl.)")}</TableHead>
+              <TableHead>{t(lang, "To (excl.)", "Hasta (excl.)")}</TableHead>
+              <TableHead numeric>{t(lang, "Price", "Precio")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {formula.tiers.map((tier, idx) => (
-              <tr key={idx}>
-                <td className="px-3 py-1.5 font-mono tabular-nums">
+              <TableRow key={idx}>
+                <TableCell className="tabular-nums">
                   {formatUsdc(tier.min, { lang })} USDC
-                </td>
-                <td className="px-3 py-1.5 font-mono tabular-nums">
+                </TableCell>
+                <TableCell className="tabular-nums">
                   {formatUsdc(tier.max, { lang })} USDC
-                </td>
-                <td className="px-3 py-1.5 text-right font-mono font-semibold tabular-nums">
+                </TableCell>
+                <TableCell numeric className="font-semibold">
                   {formatUsdc(tier.price, { lang })} USDC
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </div>
+  );
+}
+
+/** Barra visual de tres segmentos rotulados para representar el reparto de un cobro. */
+export function SplitSegmentsBar({
+  split,
+  platformFeeBps,
+  splitDevBps,
+  lang = "en",
+}: {
+  split: PaymentSplit;
+  platformFeeBps: number;
+  splitDevBps: number;
+  lang?: AppLang;
+}) {
+  const splitOpBps = 10_000 - splitDevBps;
+  const grossNum = Number(split.gross);
+  const feePct = grossNum > 0 ? (Number(split.fee) / grossNum) * 100 : 0;
+  const devPct = grossNum > 0 ? (Number(split.dev) / grossNum) * 100 : 0;
+  const opPct = grossNum > 0 ? Math.max(0, 100 - feePct - devPct) : 0;
+
+  return (
+    <div className="space-y-2.5">
+      <div
+        className="flex h-3 w-full overflow-hidden rounded-full border border-border bg-card"
+        role="img"
+        aria-label={t(
+          lang,
+          `Payment split: ${formatBpsPercent(platformFeeBps, lang)} platform, ${formatBpsPercent(splitDevBps, lang)} of net to dev, ${formatBpsPercent(splitOpBps, lang)} of net to operator`,
+          `Reparto del cobro: ${formatBpsPercent(platformFeeBps, lang)} plataforma, ${formatBpsPercent(splitDevBps, lang)} del neto al dev, ${formatBpsPercent(splitOpBps, lang)} del neto al operador`
+        )}
+      >
+        <div
+          className="h-full bg-muted-foreground/45"
+          style={{ width: `${feePct}%` }}
+        />
+        <div
+          className="h-full bg-accent-ink"
+          style={{ width: `${devPct}%` }}
+        />
+        <div
+          className="h-full bg-accent"
+          style={{ width: `${opPct}%` }}
+        />
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full bg-muted-foreground/45"
+          />
+          <span className="truncate text-muted-foreground">
+            {t(lang, "Novate", "Novate")} ({formatBpsPercent(platformFeeBps, lang)})
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full bg-accent-ink"
+          />
+          <span className="truncate font-medium text-foreground">
+            Dev ({formatBpsPercent(splitDevBps, lang)})
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full border border-border-strong bg-accent"
+          />
+          <span className="truncate font-medium text-foreground">
+            {t(lang, "Op.", "Op.")} ({formatBpsPercent(splitOpBps, lang)})
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -194,8 +344,8 @@ export function SplitBreakdownCard({
   const splitOpBps = 10_000 - splitDevBps;
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-border-low bg-cream/40 p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+    <InsetSurface className="space-y-3 p-4">
+      <p className="text-sm font-semibold text-foreground">
         {title ??
           t(
             lang,
@@ -203,51 +353,61 @@ export function SplitBreakdownCard({
             "División exacta en la misma transacción"
           )}
       </p>
-      <div className="space-y-1.5 text-sm">
-        <div className="flex items-center justify-between">
-          <span className="text-muted">
+
+      <SplitSegmentsBar
+        split={split}
+        platformFeeBps={platformFeeBps}
+        splitDevBps={splitDevBps}
+        lang={lang}
+      />
+
+      <div className="space-y-1.5 border-t border-border pt-2.5 text-sm">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muted-foreground">
             {t(lang, "Gross payment amount", "Monto bruto del cobro")}
           </span>
-          <span className="font-mono font-semibold tabular-nums">
+          <span className="font-semibold tabular-nums text-foreground">
             {formatUsdc(split.gross, { lang })} USDC
           </span>
         </div>
-        <div className="flex items-center justify-between">
-          <span className="text-muted">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muted-foreground">
             {t(lang, "Platform fee", "Comisión plataforma")} (
             {formatBpsPercent(platformFeeBps, lang)})
           </span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums text-muted-foreground">
             {formatUsdc(split.fee, { lang })} USDC
           </span>
         </div>
-        <div className="my-1 border-t border-border-low" />
-        <div className="flex items-center justify-between">
-          <span className="text-muted">
-            Dev ({formatBpsPercent(splitDevBps, lang)} {t(lang, "of net", "del neto")})
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muted-foreground">
+            Dev ({formatBpsPercent(splitDevBps, lang)}{" "}
+            {t(lang, "of net", "del neto")})
           </span>
-          <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+          <span className="font-semibold tabular-nums text-accent-ink">
             {formatUsdc(split.dev, { lang })} USDC
           </span>
         </div>
-        <div className="flex items-center justify-between">
-          <span className="text-muted">
-            {t(lang, "Operator", "Operador")} ({formatBpsPercent(splitOpBps, lang)}{" "}
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-muted-foreground">
+            {t(lang, "Operator", "Operador")} (
+            {formatBpsPercent(splitOpBps, lang)}{" "}
             {t(lang, "of net", "del neto")})
           </span>
-          <span className="font-mono font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+          <span className="font-semibold tabular-nums text-foreground">
             {formatUsdc(split.operator, { lang })} USDC
           </span>
         </div>
       </div>
-      <p className="text-xs text-muted">
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
         {t(
           lang,
           "The program never holds funds: it transfers directly to the dev, operator, and Novate accounts.",
           "El program no retiene fondos: transfiere directo a las cuentas del dev, del operador y de Novate."
         )}
       </p>
-    </div>
+    </InsetSurface>
   );
 }
 
@@ -266,64 +426,47 @@ export function ExploreDealCard({
   return (
     <Link
       href={`/acuerdo?id=${deal.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-border-low bg-card transition hover:border-foreground/25"
+      className="group block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <CoverImage src={deal.imageUrl} alt={deal.productName} size="card" />
+      <Card interactive className="flex h-full flex-col overflow-hidden">
+        <CoverImage src={deal.imageUrl} alt={deal.productName} size="card" />
 
-      <div className="flex flex-1 flex-col justify-between p-5">
-        <div className="space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="truncate text-base font-bold tracking-tight group-hover:underline">
-              {deal.productName}
-            </h3>
-            <CategoryBadge category={deal.category} lang={lang} />
+        <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+          <div className="space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-display min-w-0 truncate text-lg font-semibold tracking-tight text-foreground transition-colors group-hover:text-accent-ink">
+                {deal.productName}
+              </h3>
+              <CategoryBadge category={deal.category} lang={lang} />
+            </div>
+
+            <p className="line-clamp-2 min-h-[2.625rem] text-sm leading-relaxed text-muted-foreground">
+              {deal.description ||
+                t(lang, "No description provided.", "Sin descripción.")}
+            </p>
           </div>
 
-          <p className="line-clamp-2 min-h-[2.25rem] text-xs leading-relaxed text-muted">
-            {deal.description ||
-              t(
-                lang,
-                "No description provided.",
-                "Sin descripción."
-              )}
-          </p>
-
-          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border-low bg-cream/35 p-3 text-xs">
-            <div>
-              <p className="text-muted">
-                {t(lang, "Operator share", "Para el operador")}
-              </p>
-              <p className="mt-0.5 font-bold tabular-nums text-sky-600 dark:text-sky-400">
-                {formatBpsPercent(splitOpBps, lang)}
-              </p>
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-3.5 text-sm">
+            <div className="min-w-0 truncate text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">
+                {t(
+                  lang,
+                  `Operator gets ${formatBpsPercent(splitOpBps, lang)}`,
+                  `Operador recibe ${formatBpsPercent(splitOpBps, lang)}`
+                )}
+              </span>
+              <span aria-hidden="true"> · </span>
+              <span>{formulaLabel(deal.priceFormula, lang)}</span>
             </div>
-            <div>
-              <p className="text-muted">
-                {t(lang, "Goal / period", "Meta / período")}
-              </p>
-              <p className="mt-0.5 font-mono font-semibold tabular-nums">
-                {formatUsdc(deal.threshold, { minDecimals: 0, lang })} USDC
-              </p>
-            </div>
-            <div className="col-span-2">
-              <p className="text-muted">{t(lang, "Buyout", "Compra")}</p>
-              <p className="mt-0.5 truncate font-semibold">
-                {formulaLabel(deal.priceFormula, lang)}
-              </p>
-            </div>
+            <ArrowRight
+              size={16}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+            />
           </div>
         </div>
-
-        <div className="mt-4 flex items-center justify-between border-t border-border-low pt-3 text-xs text-muted">
-          <span>
-            {t(lang, "Period:", "Período:")}{" "}
-            {formatDuration(deal.periodSecs, lang)} · v{deal.termsVersion}
-          </span>
-          <span className="font-semibold text-foreground">
-            {t(lang, "View project →", "Ver proyecto →")}
-          </span>
-        </div>
-      </div>
+      </Card>
     </Link>
   );
 }
@@ -485,13 +628,58 @@ export function NegotiableTermsFormFields({
   onChange,
   lang,
   compact = false,
+  advancedExtra,
+  advancedDefaultOpen = true,
 }: {
   value: TermsFormState;
   onChange: (next: TermsFormState) => void;
   lang: AppLang;
   compact?: boolean;
+  advancedExtra?: ReactNode;
+  advancedDefaultOpen?: boolean;
 }) {
+  const splitSliderId = useId();
   const parsed = parseTermsFormState(value, lang);
+
+  const thresholdUnits = parseUsdcToUnits(value.thresholdInput);
+  const thresholdError =
+    thresholdUnits === null || thresholdUnits <= 0n
+      ? t(
+          lang,
+          "Must be greater than 0 USDC.",
+          "Debe ser mayor a 0 USDC."
+        )
+      : undefined;
+
+  const streakNum = Number(value.requiredStreak);
+  const streakError =
+    !Number.isInteger(streakNum) || streakNum < 1 || streakNum > 24
+      ? t(lang, "Enter an integer between 1 and 24.", "Ingresá un entero entre 1 y 24.")
+      : undefined;
+
+  const periodNum = Number(value.periodSecs);
+  const periodError =
+    !Number.isInteger(periodNum) || periodNum < 1
+      ? t(lang, "Must be at least 1 second.", "Debe ser al menos 1 segundo.")
+      : undefined;
+
+  const inactivityNum = Number(value.inactivitySecs);
+  const inactivityError =
+    !Number.isInteger(inactivityNum) || inactivityNum < 1
+      ? t(lang, "Must be at least 1 second.", "Debe ser al menos 1 segundo.")
+      : undefined;
+
+  const fixedUnits = parseUsdcToUnits(value.fixedPriceInput);
+  const fixedPriceError =
+    value.formulaKind === "fixed" && (fixedUnits === null || fixedUnits <= 0n)
+      ? t(lang, "Must be greater than 0 USDC.", "Debe ser mayor a 0 USDC.")
+      : undefined;
+
+  const multNum = Number(value.multiplierInput);
+  const multiplierError =
+    value.formulaKind === "multiple" && (!Number.isInteger(multNum) || multNum < 1)
+      ? t(lang, "Enter an integer of 1 or more.", "Ingresá un entero mayor o igual a 1.")
+      : undefined;
 
   const handleAddTier = () => {
     if (value.tierRows.length >= 5) return;
@@ -525,21 +713,26 @@ export function NegotiableTermsFormFields({
 
   return (
     <div className={compact ? "space-y-4" : "space-y-5"}>
+      {/* Lo básico primero: reparto, meta y racha */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <label
+            htmlFor={splitSliderId}
+            className="text-sm font-medium text-foreground"
+          >
             {t(
               lang,
               "Net revenue split (after 3% Novate fee)",
               "Reparto del neto (después del 3% de Novate)"
             )}
-          </span>
-          <span className="font-mono font-semibold">
+          </label>
+          <span className="text-sm font-semibold tabular-nums text-foreground">
             {value.splitDevPercent}% Dev / {100 - value.splitDevPercent}%{" "}
             {t(lang, "Operator", "Operador")}
           </span>
         </div>
         <input
+          id={splitSliderId}
           type="range"
           min={0}
           max={100}
@@ -548,301 +741,388 @@ export function NegotiableTermsFormFields({
           onChange={(e) =>
             onChange({ ...value, splitDevPercent: Number(e.target.value) })
           }
-          className="w-full cursor-pointer accent-primary"
+          className="h-2 w-full cursor-pointer accent-accent-ink"
         />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold">
-            {t(lang, "Threshold per period (USDC)", "Meta por período (USDC)")}
-          </label>
-          <input
-            type="text"
-            inputMode="decimal"
-            required
-            value={value.thresholdInput}
-            onChange={(e) =>
-              onChange({ ...value, thresholdInput: e.target.value })
-            }
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-mono text-sm outline-none transition focus:border-foreground"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold">
-            {t(
-              lang,
-              "Consecutive periods to unlock buyout",
-              "Períodos seguidos para compra"
-            )}
-          </label>
-          <input
-            type="number"
-            min={1}
-            max={24}
-            required
-            value={value.requiredStreak}
-            onChange={(e) =>
-              onChange({ ...value, requiredStreak: e.target.value })
-            }
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-mono text-sm outline-none transition focus:border-foreground"
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <label className="font-semibold">
-              {t(lang, "Period duration (sec.)", "Duración del período (seg.)")}
-            </label>
-            <span className="text-muted">
-              {formatDuration(Number(value.periodSecs) || 0, lang)}
-            </span>
-          </div>
-          <input
-            type="number"
-            min={1}
-            required
-            value={value.periodSecs}
-            onChange={(e) =>
-              onChange({ ...value, periodSecs: e.target.value })
-            }
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-mono text-sm outline-none transition focus:border-foreground"
-          />
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => onChange({ ...value, periodSecs: "60" })}
-              className="cursor-pointer rounded-md border border-border-low bg-cream/60 px-2 py-0.5 text-[11px] font-medium hover:bg-cream"
-            >
-              60 s (Demo)
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ ...value, periodSecs: "2592000" })}
-              className="cursor-pointer rounded-md border border-border-low bg-cream/60 px-2 py-0.5 text-[11px] font-medium hover:bg-cream"
-            >
-              {t(lang, "30 days", "30 días")}
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <label className="font-semibold">
-              {t(
-                lang,
-                "Inactivity timeout (sec.)",
-                "Plazo máx. sin ventas (seg.)"
-              )}
-            </label>
-            <span className="text-muted">
-              {formatDuration(Number(value.inactivitySecs) || 0, lang)}
-            </span>
-          </div>
-          <input
-            type="number"
-            min={1}
-            required
-            value={value.inactivitySecs}
-            onChange={(e) =>
-              onChange({ ...value, inactivitySecs: e.target.value })
-            }
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-mono text-sm outline-none transition focus:border-foreground"
-          />
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            <button
-              type="button"
-              onClick={() => onChange({ ...value, inactivitySecs: "90" })}
-              className="cursor-pointer rounded-md border border-border-low bg-cream/60 px-2 py-0.5 text-[11px] font-medium hover:bg-cream"
-            >
-              90 s (Demo)
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ ...value, inactivitySecs: "3888000" })}
-              className="cursor-pointer rounded-md border border-border-low bg-cream/60 px-2 py-0.5 text-[11px] font-medium hover:bg-cream"
-            >
-              {t(lang, "45 days", "45 días")}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Fórmula */}
-      <div className="space-y-3">
-        <p className="text-xs font-semibold">
-          {t(lang, "Buyout price formula", "Fórmula del precio de compra")}
-        </p>
-
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              {
-                kind: "fixed",
-                label: t(lang, "Fixed price", "Precio fijo"),
-              },
-              {
-                kind: "tiers",
-                label: t(lang, "Tiered", "Por niveles"),
-              },
-              {
-                kind: "multiple",
-                label: t(lang, "Multiple", "Múltiplo"),
-              },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.kind}
-              type="button"
-              onClick={() => onChange({ ...value, formulaKind: opt.kind })}
-              className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                value.formulaKind === opt.kind
-                  ? "border-foreground/20 bg-primary text-primary-foreground"
-                  : "border-border-low bg-cream/40 text-muted hover:bg-cream hover:text-foreground"
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
-        {value.formulaKind === "fixed" && (
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold">
-              {t(lang, "Fixed buyout amount (USDC)", "Monto fijo de compra (USDC)")}
-            </label>
-            <input
+        <Field
+          label={t(lang, "Goal per period (USDC)", "Meta por período (USDC)")}
+          hint={t(
+            lang,
+            "Minimum revenue per period to count toward the buyout streak.",
+            "Facturación mínima por período para sumar a la racha."
+          )}
+          error={thresholdError}
+          required
+        >
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
               type="text"
               inputMode="decimal"
-              value={value.fixedPriceInput}
+              required
+              invalid={invalid}
+              aria-describedby={describedBy}
+              value={value.thresholdInput}
               onChange={(e) =>
-                onChange({ ...value, fixedPriceInput: e.target.value })
+                onChange({ ...value, thresholdInput: e.target.value })
               }
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-mono text-sm outline-none transition focus:border-foreground"
+              className="tabular-nums"
             />
-          </div>
-        )}
+          )}
+        </Field>
 
-        {value.formulaKind === "multiple" && (
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold">
-              {t(
-                lang,
-                "Integer multiplier on monthly revenue (e.g. 12 = 12x)",
-                "Multiplicador entero sobre el ingreso mensual (ej. 12 = x12)"
-              )}
-            </label>
-            <input
+        <Field
+          label={t(
+            lang,
+            "Consecutive periods to unlock buyout",
+            "Períodos seguidos para compra"
+          )}
+          hint={t(
+            lang,
+            "Between 1 and 24 consecutive periods meeting the goal.",
+            "Entre 1 y 24 períodos seguidos cumpliendo la meta."
+          )}
+          error={streakError}
+          required
+        >
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
               type="number"
               min={1}
-              step={1}
-              value={value.multiplierInput}
+              max={24}
+              required
+              invalid={invalid}
+              aria-describedby={describedBy}
+              value={value.requiredStreak}
               onChange={(e) =>
-                onChange({ ...value, multiplierInput: e.target.value })
+                onChange({ ...value, requiredStreak: e.target.value })
               }
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-mono text-sm outline-none transition focus:border-foreground"
+              className="tabular-nums"
             />
-          </div>
-        )}
+          )}
+        </Field>
+      </div>
 
-        {value.formulaKind === "tiers" && (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted">
-                {t(
+      {/* Divulgación progresiva: Opciones avanzadas (período, plazo, fórmula y extras) */}
+      <details
+        open={advancedDefaultOpen}
+        className="group rounded-xl border border-border bg-surface/60"
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-semibold text-foreground select-none">
+          <span>
+            {t(
+              lang,
+              "Advanced options (period, timeout & buyout formula)",
+              "Opciones avanzadas (período, plazo y fórmula)"
+            )}
+          </span>
+          <ChevronDown
+            size={16}
+            strokeWidth={2}
+            aria-hidden="true"
+            className="shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+          />
+        </summary>
+
+        <div className="space-y-4 border-t border-border p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Field
+                label={t(
                   lang,
-                  "Up to 5 ordered tiers [min, max).",
-                  "Hasta 5 tramos ordenados [mín, máx)."
+                  "Period duration (sec.)",
+                  "Duración del período (seg.)"
                 )}
-              </p>
-              <button
-                type="button"
-                onClick={handleAddTier}
-                disabled={value.tierRows.length >= 5}
-                className="cursor-pointer rounded-lg border border-border-low bg-cream/60 px-2.5 py-1 text-xs font-semibold transition hover:bg-cream disabled:opacity-40"
+                labelAside={
+                  <span className="tabular-nums">
+                    {formatDuration(Number(value.periodSecs) || 0, lang)}
+                  </span>
+                }
+                error={periodError}
+                required
               >
-                + {t(lang, "Tier", "Tramo")} ({value.tierRows.length}/5)
-              </button>
+                {({ id, describedBy, invalid }) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={1}
+                    required
+                    invalid={invalid}
+                    aria-describedby={describedBy}
+                    value={value.periodSecs}
+                    onChange={(e) =>
+                      onChange({ ...value, periodSecs: e.target.value })
+                    }
+                    className="tabular-nums"
+                  />
+                )}
+              </Field>
+              <div className="flex flex-wrap gap-1.5">
+                <FilterChip
+                  active={value.periodSecs === "60"}
+                  onClick={() => onChange({ ...value, periodSecs: "60" })}
+                >
+                  60 s (Demo)
+                </FilterChip>
+                <FilterChip
+                  active={value.periodSecs === "2592000"}
+                  onClick={() => onChange({ ...value, periodSecs: "2592000" })}
+                >
+                  {t(lang, "30 days", "30 días")}
+                </FilterChip>
+              </div>
             </div>
 
             <div className="space-y-2">
-              {value.tierRows.map((row, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2 rounded-xl border border-border-low bg-cream/30 p-2.5"
+              <Field
+                label={t(
+                  lang,
+                  "Inactivity timeout (sec.)",
+                  "Plazo máx. sin ventas (seg.)"
+                )}
+                labelAside={
+                  <span className="tabular-nums">
+                    {formatDuration(Number(value.inactivitySecs) || 0, lang)}
+                  </span>
+                }
+                error={inactivityError}
+                required
+              >
+                {({ id, describedBy, invalid }) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={1}
+                    required
+                    invalid={invalid}
+                    aria-describedby={describedBy}
+                    value={value.inactivitySecs}
+                    onChange={(e) =>
+                      onChange({ ...value, inactivitySecs: e.target.value })
+                    }
+                    className="tabular-nums"
+                  />
+                )}
+              </Field>
+              <div className="flex flex-wrap gap-1.5">
+                <FilterChip
+                  active={value.inactivitySecs === "90"}
+                  onClick={() => onChange({ ...value, inactivitySecs: "90" })}
                 >
-                  <div>
-                    <label className="mb-1 block text-[11px] text-muted">
-                      {t(lang, "Min (USDC)", "Mín (USDC)")}
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={row.min}
-                      onChange={(e) =>
-                        handleTierChange(idx, "min", e.target.value)
-                      }
-                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-muted">
-                      {t(lang, "Max (USDC)", "Máx (USDC)")}
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={row.max}
-                      onChange={(e) =>
-                        handleTierChange(idx, "max", e.target.value)
-                      }
-                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-muted">
-                      {t(lang, "Price (USDC)", "Precio (USDC)")}
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={row.price}
-                      onChange={(e) =>
-                        handleTierChange(idx, "price", e.target.value)
-                      }
-                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveTier(idx)}
-                    disabled={value.tierRows.length <= 1}
-                    className="cursor-pointer rounded-lg border border-border-low px-2.5 py-1.5 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-30"
-                    title={t(lang, "Remove tier", "Quitar tramo")}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
+                  90 s (Demo)
+                </FilterChip>
+                <FilterChip
+                  active={value.inactivitySecs === "3888000"}
+                  onClick={() =>
+                    onChange({ ...value, inactivitySecs: "3888000" })
+                  }
+                >
+                  {t(lang, "45 days", "45 días")}
+                </FilterChip>
+              </div>
             </div>
           </div>
-        )}
 
-        {parsed.error && (
-          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-            {parsed.error}
-          </p>
-        )}
-      </div>
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-foreground">
+              {t(lang, "Buyout price formula", "Fórmula del precio de compra")}
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  {
+                    kind: "fixed",
+                    label: t(lang, "Fixed price", "Precio fijo"),
+                  },
+                  {
+                    kind: "tiers",
+                    label: t(lang, "Tiered", "Por niveles"),
+                  },
+                  {
+                    kind: "multiple",
+                    label: t(lang, "Multiple", "Múltiplo"),
+                  },
+                ] as const
+              ).map((opt) => (
+                <FilterChip
+                  key={opt.kind}
+                  active={value.formulaKind === opt.kind}
+                  onClick={() =>
+                    onChange({ ...value, formulaKind: opt.kind })
+                  }
+                >
+                  {opt.label}
+                </FilterChip>
+              ))}
+            </div>
+
+            {value.formulaKind === "fixed" && (
+              <Field
+                label={t(
+                  lang,
+                  "Fixed buyout amount (USDC)",
+                  "Monto fijo de compra (USDC)"
+                )}
+                error={fixedPriceError}
+                required
+              >
+                {({ id, describedBy, invalid }) => (
+                  <Input
+                    id={id}
+                    type="text"
+                    inputMode="decimal"
+                    invalid={invalid}
+                    aria-describedby={describedBy}
+                    value={value.fixedPriceInput}
+                    onChange={(e) =>
+                      onChange({ ...value, fixedPriceInput: e.target.value })
+                    }
+                    className="tabular-nums"
+                  />
+                )}
+              </Field>
+            )}
+
+            {value.formulaKind === "multiple" && (
+              <Field
+                label={t(
+                  lang,
+                  "Integer multiplier on monthly revenue (e.g. 12 = 12x)",
+                  "Multiplicador entero sobre el ingreso mensual (ej. 12 = 12x)"
+                )}
+                error={multiplierError}
+                required
+              >
+                {({ id, describedBy, invalid }) => (
+                  <Input
+                    id={id}
+                    type="number"
+                    min={1}
+                    step={1}
+                    invalid={invalid}
+                    aria-describedby={describedBy}
+                    value={value.multiplierInput}
+                    onChange={(e) =>
+                      onChange({ ...value, multiplierInput: e.target.value })
+                    }
+                    className="tabular-nums"
+                  />
+                )}
+              </Field>
+            )}
+
+            {value.formulaKind === "tiers" && (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      lang,
+                      "Up to 5 ordered tiers [min, max).",
+                      "Hasta 5 tramos ordenados [mín, máx)."
+                    )}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleAddTier}
+                    disabled={value.tierRows.length >= 5}
+                  >
+                    <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                    <span>
+                      {t(lang, "Add tier", "Agregar tramo")} ({value.tierRows.length}/5)
+                    </span>
+                  </Button>
+                </div>
+
+                <div className="space-y-2">
+                  {value.tierRows.map((row, idx) => (
+                    <InsetSurface
+                      key={idx}
+                      className="grid grid-cols-1 gap-2 bg-card p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+                    >
+                      <Field label={t(lang, "Min (USDC)", "Mín (USDC)")}>
+                        {({ id }) => (
+                          <Input
+                            id={id}
+                            type="text"
+                            inputMode="decimal"
+                            value={row.min}
+                            onChange={(e) =>
+                              handleTierChange(idx, "min", e.target.value)
+                            }
+                            className="tabular-nums"
+                          />
+                        )}
+                      </Field>
+                      <Field label={t(lang, "Max (USDC)", "Máx (USDC)")}>
+                        {({ id }) => (
+                          <Input
+                            id={id}
+                            type="text"
+                            inputMode="decimal"
+                            value={row.max}
+                            onChange={(e) =>
+                              handleTierChange(idx, "max", e.target.value)
+                            }
+                            className="tabular-nums"
+                          />
+                        )}
+                      </Field>
+                      <Field label={t(lang, "Price (USDC)", "Precio (USDC)")}>
+                        {({ id }) => (
+                          <Input
+                            id={id}
+                            type="text"
+                            inputMode="decimal"
+                            value={row.price}
+                            onChange={(e) =>
+                              handleTierChange(idx, "price", e.target.value)
+                            }
+                            className="tabular-nums"
+                          />
+                        )}
+                      </Field>
+                      <Button
+                        type="button"
+                        variant="outline-destructive"
+                        size="icon"
+                        onClick={() => handleRemoveTier(idx)}
+                        disabled={value.tierRows.length <= 1}
+                        aria-label={t(lang, "Remove tier", "Quitar tramo")}
+                        title={t(lang, "Remove tier", "Quitar tramo")}
+                      >
+                        <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
+                      </Button>
+                    </InsetSurface>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {advancedExtra}
+
+          {parsed.error && (
+            <p
+              role="alert"
+              className="rounded-xl border border-status-danger-border bg-status-danger-bg px-3.5 py-2.5 text-xs font-medium text-status-danger-fg"
+            >
+              {parsed.error}
+            </p>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
 
 // ============================================================================
-// Selector/subida de imagen de portada con fallback a URL o header gris
+// Selector/subida de imagen de portada con fallback a URL o fondo neutro
 // ============================================================================
 
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -866,6 +1146,7 @@ export function ImagePickerField({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const imageBytes = utf8ByteLength(imageUrl.trim());
+  const fileInputId = useId();
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -921,29 +1202,36 @@ export function ImagePickerField({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-semibold">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-sm font-medium text-foreground">
           {t(lang, "Cover image (optional)", "Imagen de portada (opcional)")}
         </span>
-        <span className="text-muted">
+        <span className="text-xs text-muted-foreground">
           {t(
             lang,
-            "JPG, PNG or WebP up to 1 MB. Without an image, cards show a gray header.",
-            "JPG, PNG o WebP hasta 1 MB. Sin imagen, la tarjeta muestra un header gris."
+            "JPG, PNG or WebP up to 1 MB.",
+            "JPG, PNG o WebP hasta 1 MB."
           )}
         </span>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border-low">
+      <div className="overflow-hidden rounded-xl border border-border">
         <CoverImage src={imageUrl} alt="Cover preview" size="card" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <label className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-3.5 py-2 text-xs font-semibold transition hover:bg-cream">
-          {isUploading
-            ? t(lang, "Uploading...", "Subiendo...")
-            : t(lang, "Upload image", "Subir imagen")}
+        <label
+          htmlFor={fileInputId}
+          className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground transition-colors duration-150 hover:border-border-strong hover:bg-surface focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring motion-reduce:transition-none"
+        >
+          <Upload size={15} strokeWidth={2} aria-hidden="true" />
+          <span>
+            {isUploading
+              ? t(lang, "Uploading…", "Subiendo…")
+              : t(lang, "Upload image", "Subir imagen")}
+          </span>
           <input
+            id={fileInputId}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             disabled={isUploading}
@@ -953,55 +1241,74 @@ export function ImagePickerField({
         </label>
 
         {imageUrl.trim().length > 0 && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="md"
             onClick={() => {
               onChange("");
               setUploadError(null);
             }}
-            className="cursor-pointer rounded-xl border border-border-low px-3 py-2 text-xs font-medium text-muted transition hover:bg-cream hover:text-foreground"
           >
-            {t(lang, "Remove image", "Quitar imagen")}
-          </button>
+            <X size={15} strokeWidth={2} aria-hidden="true" />
+            <span>{t(lang, "Remove image", "Quitar imagen")}</span>
+          </Button>
         )}
       </div>
 
       {uploadError && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+        <p
+          role="alert"
+          className="rounded-xl border border-status-waiting-border bg-status-waiting-bg px-3.5 py-2.5 text-xs font-medium text-status-waiting-fg"
+        >
           {uploadError}{" "}
           {t(
             lang,
-            "You can still publish with the gray header or paste an image URL below.",
-            "Podés publicar igual con el header gris o pegando el link de una imagen abajo."
+            "You can still publish with the neutral header or paste an image URL below.",
+            "Podés publicar igual sin portada o pegando el link de una imagen abajo."
           )}
         </p>
       )}
 
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-xs">
-          <label className="text-muted">
-            {t(
-              lang,
-              "Or paste image URL (optional)",
-              "O pegá un link de imagen (opcional)"
-            )}
-          </label>
+      <Field
+        label={t(
+          lang,
+          "Or paste image URL (optional)",
+          "O pegá un link de imagen (opcional)"
+        )}
+        labelAside={
           <span
             className={
-              imageBytes > 200 ? "font-semibold text-destructive" : "text-muted"
+              imageBytes > 200
+                ? "font-semibold tabular-nums text-status-danger-fg"
+                : "tabular-nums"
             }
           >
             {imageBytes} / 200 bytes
           </span>
-        </div>
-        <input
-          type="text"
-          value={imageUrl}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="/api/image/... or https://..."
-          className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-xs outline-none transition focus:border-foreground"
-        />
-      </div>
+        }
+        error={
+          imageBytes > 200
+            ? t(
+                lang,
+                "Image URL exceeds 200 bytes.",
+                "El link de la imagen supera los 200 bytes."
+              )
+            : undefined
+        }
+      >
+        {({ id, describedBy, invalid }) => (
+          <Input
+            id={id}
+            type="text"
+            invalid={invalid}
+            aria-describedby={describedBy}
+            value={imageUrl}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="/api/image/... or https://..."
+          />
+        )}
+      </Field>
     </div>
   );
 }

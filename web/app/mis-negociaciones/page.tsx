@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  ArrowLeftRight,
+  Clock,
+  RefreshCw,
+} from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -8,9 +13,32 @@ import {
   NegotiableTermsFormFields,
   parseTermsFormState,
   termsFormFromNegotiableTerms,
+  useSigningPhase,
   type TermsFormState,
 } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Chip,
+  InsetSurface,
+  SigningStatusBanner,
+  Skeleton,
+  StatusChip,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+  buttonVariants,
+  signingPhaseLabel,
+  type SigningPhase,
+} from "../components/ui";
 import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import { t, useLanguage } from "../lib/i18n";
@@ -90,45 +118,54 @@ function OfferComparisonTable({
   ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border-low">
-      <table className="w-full text-left text-xs">
-        <thead className="bg-cream/60 text-muted">
-          <tr>
-            <th className="px-3 py-2 font-medium">
-              {t(lang, "Term", "Condición")}
-            </th>
-            <th className="px-3 py-2 font-medium">
-              {t(lang, "Latest offer", "Última oferta")}
-            </th>
-            <th className="px-3 py-2 font-medium">
+    <TableContainer>
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>{t(lang, "Term", "Condición")}</TableHead>
+            <TableHead>{t(lang, "Latest offer", "Última oferta")}</TableHead>
+            <TableHead>
               {deal
                 ? `${t(lang, "Published", "Publicación")} (v${deal.termsVersion})`
                 : t(lang, "Published", "Publicación")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border-low">
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((r) => (
-            <tr
+            <TableRow
               key={r.label}
-              className={
-                r.differs ? "bg-amber-500/5" : undefined
-              }
+              className={r.differs ? "bg-status-waiting-bg/50" : undefined}
             >
-              <td className="px-3 py-2 font-medium text-muted">{r.label}</td>
-              <td
-                className={`px-3 py-2 font-mono ${
-                  r.differs ? "font-bold text-amber-600 dark:text-amber-300" : ""
-                }`}
-              >
-                {r.offer}
-              </td>
-              <td className="px-3 py-2 font-mono text-muted">{r.published}</td>
-            </tr>
+              <TableCell className="font-medium text-muted-foreground">
+                {r.label}
+              </TableCell>
+              <TableCell className="tabular-nums">
+                {r.differs ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5 font-semibold text-status-waiting-fg">
+                    <ArrowLeftRight
+                      size={14}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                    <span>{r.offer}</span>
+                    <span className="text-xs font-medium">
+                      ({t(lang, "Changed", "Cambia")})
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-foreground">{r.offer}</span>
+                )}
+              </TableCell>
+              <TableCell className="tabular-nums text-muted-foreground">
+                {r.published}
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }
 
@@ -138,6 +175,8 @@ function NegotiationCard({
   role,
   lang,
   busyId,
+  busyAction,
+  signingPhase,
   onAccept,
   onCounter,
   onClose,
@@ -147,6 +186,8 @@ function NegotiationCard({
   role: "Dev" | "Operator";
   lang: "en" | "es";
   busyId: string | null;
+  busyAction: "accept" | "counter" | "close" | null;
+  signingPhase: SigningPhase;
   onAccept: (neg: Negotiation) => Promise<void>;
   onCounter: (neg: Negotiation, form: TermsFormState) => Promise<boolean>;
   onClose: (neg: Negotiation) => Promise<void>;
@@ -159,163 +200,202 @@ function NegotiationCard({
   const isExpired = !deal || deal.status !== "Open";
   const isMyTurn = !isExpired && neg.lastOfferBy !== role;
   const counterparty = role === "Dev" ? neg.operator : neg.dev;
-  const isBusy = busyId === neg.id;
+  const isCardBusy = busyId === neg.id;
+  const anyBusy = busyId !== null;
+
+  const waitingSentence =
+    role === "Dev"
+      ? t(lang, "Waiting for the operator", "Esperando al operador")
+      : t(lang, "Waiting for the dev", "Esperando al dev");
 
   return (
-    <article
-      className={`space-y-4 rounded-2xl border bg-card p-5 ${
-        isMyTurn
-          ? "border-primary/50 ring-1 ring-primary/15"
-          : "border-border-low"
-      }`}
+    <Card
+      className={
+        isMyTurn ? "border-border-strong" : undefined
+      }
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-bold">
-              {deal
-                ? deal.productName
-                : `${t(lang, "Unpublished project", "Proyecto despublicado")} #${neg.dealNumericId.toString()}`}
-            </h3>
+      <CardHeader className="space-y-3">
+        {/* Estado del turno arriba en una frase */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {isExpired ? (
+            <StatusChip
+              tone="reverted"
+              label={t(lang, "Expired", "Vencida")}
+            />
+          ) : isMyTurn ? (
+            <StatusChip
+              tone="waiting"
+              label={t(lang, "Your turn to respond", "Te toca responder")}
+            />
+          ) : (
+            <Chip size="sm">
+              <Clock size={13} strokeWidth={2} aria-hidden="true" />
+              <span>{waitingSentence}</span>
+            </Chip>
+          )}
 
-            {isExpired ? (
-              <span className="inline-flex items-center rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-600 dark:text-rose-300">
-                {t(lang, "Expired", "Vencida")}
-              </span>
-            ) : isMyTurn ? (
-              <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                {t(lang, "Waiting for your response", "Espera tu respuesta")}
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full border border-border-low bg-cream/60 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
-                {t(lang, "Waiting for counterparty", "Esperando respuesta")}
-              </span>
+          <div className="flex flex-wrap gap-2">
+            {deal && (
+              <Link
+                href={`/acuerdo?id=${deal.id}`}
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+              >
+                {t(lang, "View project", "Ver proyecto")}
+              </Link>
             )}
+            <Button
+              type="button"
+              variant="outline-destructive"
+              size="sm"
+              loading={isCardBusy && busyAction === "close"}
+              loadingText={
+                signingPhaseLabel(signingPhase, lang) ||
+                t(lang, "Closing…", "Cerrando…")
+              }
+              disabled={anyBusy}
+              onClick={() => void onClose(neg)}
+            >
+              {isExpired
+                ? t(lang, "Close & recover rent", "Cerrar y recuperar renta")
+                : t(lang, "Close", "Cerrar")}
+            </Button>
           </div>
+        </div>
 
-          <p className="font-mono text-xs text-muted">
+        <div className="space-y-1">
+          <CardTitle className="text-xl">
+            {deal
+              ? deal.productName
+              : `${t(lang, "Unpublished project", "Proyecto despublicado")} #${neg.dealNumericId.toString()}`}
+          </CardTitle>
+
+          <p className="text-xs text-muted-foreground">
             {role === "Dev"
-              ? `${t(lang, "Operator:", "Operador:")} ${ellipsify(counterparty, 6)}`
-              : `Dev: ${ellipsify(counterparty, 6)}`}{" "}
-            ·{" "}
+              ? t(lang, "Operator:", "Operador:")
+              : "Dev:"}{" "}
+            <span className="font-mono tabular-nums text-foreground">
+              {ellipsify(counterparty, 6)}
+            </span>{" "}
+            <span aria-hidden="true">·</span>{" "}
             {t(lang, "Last offer by:", "Última oferta de:")}{" "}
-            <strong className="text-foreground">
-              {neg.lastOfferBy === "Dev" ? "Dev" : t(lang, "Operator", "Operador")}
+            <strong className="font-semibold text-foreground">
+              {neg.lastOfferBy === "Dev"
+                ? "Dev"
+                : t(lang, "Operator", "Operador")}
             </strong>
           </p>
         </div>
+      </CardHeader>
 
-        <div className="flex flex-wrap gap-2">
-          {deal && (
-            <Link
-              href={`/acuerdo?id=${deal.id}`}
-              className="rounded-xl border border-border-low bg-cream/60 px-3 py-1.5 text-xs font-semibold transition hover:bg-cream"
-            >
-              {t(lang, "View project", "Ver proyecto")}
-            </Link>
-          )}
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => void onClose(neg)}
-            className="cursor-pointer rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive transition hover:bg-destructive/20 disabled:opacity-50"
-          >
-            {isExpired
-              ? t(lang, "Close & recover rent", "Cerrar y recuperar renta")
-              : t(lang, "Close", "Cerrar")}
-          </button>
-        </div>
-      </div>
+      <CardContent className="space-y-4">
+        <OfferComparisonTable negotiation={neg} deal={deal} lang={lang} />
 
-      <OfferComparisonTable negotiation={neg} deal={deal} lang={lang} />
+        {isCardBusy && <SigningStatusBanner phase={signingPhase} lang={lang} />}
 
-      {isExpired ? (
-        <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-700 dark:text-rose-300">
-          {!deal
-            ? t(
-                lang,
-                "The dev unpublished this project. Close the negotiation to recover the account rent.",
-                "El dev despublicó este proyecto. Cerrá la negociación para recuperar la renta."
-              )
-            : t(
-                lang,
-                "This project is no longer Open (another offer was signed). Close this negotiation to recover rent.",
-                "Este proyecto ya no está Abierto (se firmó otra oferta). Cerrá esta negociación para recuperar la renta."
-              )}
-        </p>
-      ) : isMyTurn ? (
-        <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => void onAccept(neg)}
-              className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
-            >
-              {isBusy
-                ? t(lang, "Accepting...", "Aceptando...")
-                : t(lang, "Accept offer & start deal", "Aceptar oferta e iniciar acuerdo")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCounterForm(termsFormFromNegotiableTerms(neg));
-                setCounterOpen((v) => !v);
-              }}
-              className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-4 py-2 text-xs font-semibold transition hover:bg-cream"
-            >
-              {counterOpen
-                ? t(lang, "Hide counter-offer", "Ocultar contraoferta")
-                : t(lang, "Counter-offer", "Contraofertar")}
-            </button>
-          </div>
-
-          {counterOpen && (
-            <div className="space-y-4 rounded-xl border border-border bg-background/70 p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                {t(lang, "Send counter-offer", "Enviar contraoferta")}
-              </p>
-              <NegotiableTermsFormFields
-                value={counterForm}
-                onChange={setCounterForm}
-                lang={lang}
-                compact
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setCounterOpen(false)}
-                  className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2 text-xs font-semibold"
-                >
-                  {t(lang, "Cancel", "Cancelar")}
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={async () => {
-                    const ok = await onCounter(neg, counterForm);
-                    if (ok) setCounterOpen(false);
-                  }}
-                  className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                >
-                  {isBusy
-                    ? t(lang, "Sending...", "Enviando...")
-                    : t(lang, "Send counter-offer", "Enviar contraoferta")}
-                </button>
-              </div>
+        {isExpired ? (
+          <InsetSurface className="border-status-danger-border bg-status-danger-bg text-xs font-medium text-status-danger-fg">
+            {!deal
+              ? t(
+                  lang,
+                  "The dev unpublished this project. Close the negotiation to recover the account rent.",
+                  "El dev despublicó este proyecto. Cerrá la negociación para recuperar la renta."
+                )
+              : t(
+                  lang,
+                  "This project is no longer Open (another offer was signed). Close this negotiation to recover rent.",
+                  "Este proyecto ya no está Abierto (se firmó otra oferta). Cerrá esta negociación para recuperar la renta."
+                )}
+          </InsetSurface>
+        ) : isMyTurn ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                size="md"
+                loading={isCardBusy && busyAction === "accept"}
+                loadingText={
+                  signingPhaseLabel(signingPhase, lang) ||
+                  t(lang, "Accepting…", "Aceptando…")
+                }
+                disabled={anyBusy}
+                onClick={() => void onAccept(neg)}
+              >
+                {t(
+                  lang,
+                  "Accept offer & start deal",
+                  "Aceptar oferta e iniciar acuerdo"
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                disabled={anyBusy}
+                onClick={() => {
+                  setCounterForm(termsFormFromNegotiableTerms(neg));
+                  setCounterOpen((v) => !v);
+                }}
+              >
+                {counterOpen
+                  ? t(lang, "Hide counter-offer", "Ocultar contraoferta")
+                  : t(lang, "Counter-offer", "Contraofertar")}
+              </Button>
             </div>
-          )}
-        </div>
-      ) : (
-        <p className="text-xs text-muted">
-          {t(
-            lang,
-            "You sent the latest offer. Wait for the counterparty to accept or counter-offer, or close to withdraw.",
-            "Vos enviaste la última oferta. Esperá a que la otra parte acepte o contraoferte, o cerrala para retirarte."
-          )}
-        </p>
-      )}
-    </article>
+
+            {counterOpen && (
+              <InsetSurface className="space-y-4 p-4 sm:p-5">
+                <p className="font-display text-base font-semibold text-foreground">
+                  {t(lang, "Send counter-offer", "Enviar contraoferta")}
+                </p>
+                <NegotiableTermsFormFields
+                  value={counterForm}
+                  onChange={setCounterForm}
+                  lang={lang}
+                  compact
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={anyBusy}
+                    onClick={() => setCounterOpen(false)}
+                  >
+                    {t(lang, "Cancel", "Cancelar")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    loading={isCardBusy && busyAction === "counter"}
+                    loadingText={
+                      signingPhaseLabel(signingPhase, lang) ||
+                      t(lang, "Sending…", "Enviando…")
+                    }
+                    disabled={anyBusy}
+                    onClick={async () => {
+                      const ok = await onCounter(neg, counterForm);
+                      if (ok) setCounterOpen(false);
+                    }}
+                  >
+                    {t(lang, "Send counter-offer", "Enviar contraoferta")}
+                  </Button>
+                </div>
+              </InsetSurface>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t(
+              lang,
+              "You sent the latest offer. Wait for the counterparty to accept or counter-offer, or close to withdraw.",
+              "Vos enviaste la última oferta. Esperá a que la otra parte acepte o contraoferte, o cerrala para retirarte."
+            )}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -327,8 +407,12 @@ export default function MisNegociacionesPage() {
   const client = useNovateClient();
   const { getExplorerUrl } = useCluster();
   const { lang } = useLanguage();
+  const signing = useSigningPhase();
 
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<
+    "accept" | "counter" | "close" | null
+  >(null);
 
   const dealById = useMemo(() => {
     const map = new Map<string, Deal>();
@@ -361,10 +445,10 @@ export default function MisNegociacionesPage() {
   const handleAccept = async (neg: Negotiation) => {
     if (!identity.address) return;
     setBusyId(neg.id);
+    setBusyAction("accept");
     try {
-      const { deal, signature } = await client.acceptNegotiation(
-        neg.id,
-        identity.address
+      const { deal, signature } = await signing.run(() =>
+        client.acceptNegotiation(neg.id, identity.address!)
       );
       toast.success(
         t(
@@ -378,6 +462,7 @@ export default function MisNegociacionesPage() {
       toast.error(parseTransactionError(err, lang));
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   };
 
@@ -388,45 +473,46 @@ export default function MisNegociacionesPage() {
     if (!identity.address) return false;
     const parsed = parseTermsFormState(form, lang);
     if (!parsed.terms || parsed.error) {
-      toast.error(parsed.error ?? t(lang, "Invalid terms.", "Condiciones inválidas."));
+      toast.error(
+        parsed.error ?? t(lang, "Invalid terms.", "Condiciones inválidas.")
+      );
       return false;
     }
     setBusyId(neg.id);
+    setBusyAction("counter");
     try {
-      const { signature } = await client.counterOffer(
-        neg.id,
-        parsed.terms,
-        identity.address
+      const { signature } = await signing.run(() =>
+        client.counterOffer(neg.id, parsed.terms!, identity.address!)
       );
-      toast.success(
-        t(lang, "Counter-offer sent.", "Contraoferta enviada."),
-        { description: explorerDesc(signature) }
-      );
+      toast.success(t(lang, "Counter-offer sent.", "Contraoferta enviada."), {
+        description: explorerDesc(signature),
+      });
       return true;
     } catch (err) {
       toast.error(parseTransactionError(err, lang));
       return false;
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   };
 
   const handleClose = async (neg: Negotiation) => {
     if (!identity.address) return;
     setBusyId(neg.id);
+    setBusyAction("close");
     try {
-      const { signature } = await client.closeNegotiation(
-        neg.id,
-        identity.address
+      const { signature } = await signing.run(() =>
+        client.closeNegotiation(neg.id, identity.address!)
       );
-      toast.success(
-        t(lang, "Negotiation closed.", "Negociación cerrada."),
-        { description: explorerDesc(signature) }
-      );
+      toast.success(t(lang, "Negotiation closed.", "Negociación cerrada."), {
+        description: explorerDesc(signature),
+      });
     } catch (err) {
       toast.error(parseTransactionError(err, lang));
     } finally {
       setBusyId(null);
+      setBusyAction(null);
     }
   };
 
@@ -434,14 +520,11 @@ export default function MisNegociacionesPage() {
     <NovateShell>
       <div className="space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {t(lang, "Private Terms Offers", "Ofertas Privadas")}
-            </p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight md:text-3xl">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {t(lang, "My Negotiations", "Mis negociaciones")}
             </h1>
-            <p className="mt-1 text-sm text-muted">
+            <p className="text-sm text-muted-foreground sm:text-base">
               {t(
                 lang,
                 "Only visible to the two parties involved. Compare each offer against the current publication.",
@@ -450,60 +533,70 @@ export default function MisNegociacionesPage() {
             </p>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => void refresh()}
-            className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2 text-xs font-semibold transition hover:bg-cream"
           >
-            {t(lang, "Refresh", "Actualizar")}
-          </button>
+            <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+            <span>{t(lang, "Refresh", "Actualizar")}</span>
+          </Button>
         </div>
 
         {error != null && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+          <InsetSurface
+            role="alert"
+            className="border-status-danger-border bg-status-danger-bg text-sm font-medium text-status-danger-fg"
+          >
             {parseTransactionError(error, lang)}
-          </div>
+          </InsetSurface>
         )}
 
         {!identity.address ? (
-          <div className="space-y-2 rounded-2xl border border-border-low bg-card p-10 text-center">
-            <p className="text-sm font-semibold">
-              {t(
-                lang,
-                "Connect your wallet to see your private negotiations.",
-                "Conectá tu wallet para ver tus negociaciones privadas."
-              )}
-            </p>
-            <p className="text-xs text-muted">
-              {t(
-                lang,
-                "Connecting your wallet is your login.",
-                "Conectar tu wallet es tu inicio de sesión."
-              )}
-            </p>
-          </div>
+          <Card className="p-10 text-center">
+            <div className="mx-auto max-w-md space-y-2">
+              <p className="font-display text-lg font-semibold text-foreground">
+                {t(
+                  lang,
+                  "Connect your wallet to see your private negotiations.",
+                  "Conectá tu wallet para ver tus negociaciones privadas."
+                )}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  lang,
+                  "Connecting your wallet is your login.",
+                  "Conectar tu wallet es tu inicio de sesión."
+                )}
+              </p>
+            </div>
+          </Card>
         ) : isLoading && negotiations.length === 0 ? (
-          <div className="rounded-2xl border border-border-low bg-card p-10 text-center text-sm text-muted">
-            {t(lang, "Loading negotiations...", "Cargando negociaciones...")}
+          <div className="space-y-4">
+            <Skeleton className="h-64 w-full rounded-2xl" />
+            <Skeleton className="h-64 w-full rounded-2xl" />
           </div>
         ) : negotiations.length === 0 ? (
-          <div className="space-y-4 rounded-2xl border border-border-low bg-card p-10 text-center">
-            <p className="text-base font-bold">
-              {t(lang, "You have no negotiations", "No tenés negociaciones")}
-            </p>
-            <div>
-              <Link
-                href="/explorar"
-                className="inline-block rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-              >
-                {t(lang, "Explore projects", "Explorar proyectos")}
-              </Link>
+          <Card className="p-10 text-center">
+            <div className="mx-auto max-w-md space-y-4">
+              <p className="font-display text-lg font-semibold text-foreground">
+                {t(lang, "You have no negotiations", "No tenés negociaciones")}
+              </p>
+              <div>
+                <Link
+                  href="/explorar"
+                  className={buttonVariants({ variant: "primary", size: "md" })}
+                >
+                  {t(lang, "Explore projects", "Explorar proyectos")}
+                </Link>
+              </div>
             </div>
-          </div>
+          </Card>
         ) : (
           <div className="space-y-8">
             <section className="space-y-4">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
+              <h2 className="font-display text-lg font-semibold text-foreground">
                 {t(
                   lang,
                   `As Dev — Offers received (${asDev.length})`,
@@ -511,13 +604,13 @@ export default function MisNegociacionesPage() {
                 )}
               </h2>
               {asDev.length === 0 ? (
-                <p className="rounded-xl border border-border-low bg-card p-4 text-xs text-muted">
+                <InsetSurface className="text-sm text-muted-foreground">
                   {t(
                     lang,
                     "No offers received on your projects yet.",
                     "Todavía no recibiste ofertas en tus proyectos."
                   )}
-                </p>
+                </InsetSurface>
               ) : (
                 <div className="space-y-4">
                   {asDev.map((neg) => (
@@ -528,6 +621,8 @@ export default function MisNegociacionesPage() {
                       role="Dev"
                       lang={lang}
                       busyId={busyId}
+                      busyAction={busyAction}
+                      signingPhase={signing.phase}
                       onAccept={handleAccept}
                       onCounter={handleCounter}
                       onClose={handleClose}
@@ -538,7 +633,7 @@ export default function MisNegociacionesPage() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
+              <h2 className="font-display text-lg font-semibold text-foreground">
                 {t(
                   lang,
                   `As Operator — Offers sent (${asOperator.length})`,
@@ -546,13 +641,13 @@ export default function MisNegociacionesPage() {
                 )}
               </h2>
               {asOperator.length === 0 ? (
-                <p className="rounded-xl border border-border-low bg-card p-4 text-xs text-muted">
+                <InsetSurface className="text-sm text-muted-foreground">
                   {t(
                     lang,
                     "You haven't sent any offers yet.",
                     "Todavía no enviaste ofertas."
                   )}
-                </p>
+                </InsetSurface>
               ) : (
                 <div className="space-y-4">
                   {asOperator.map((neg) => (
@@ -563,6 +658,8 @@ export default function MisNegociacionesPage() {
                       role="Operator"
                       lang={lang}
                       busyId={busyId}
+                      busyAction={busyAction}
+                      signingPhase={signing.phase}
                       onAccept={handleAccept}
                       onCounter={handleCounter}
                       onClose={handleClose}

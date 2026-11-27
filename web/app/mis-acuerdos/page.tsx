@@ -1,5 +1,6 @@
 "use client";
 
+import { Briefcase, RefreshCw, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import {
@@ -8,6 +9,14 @@ import {
   StatusBadge,
 } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
+import {
+  Button,
+  Card,
+  Chip,
+  DealCardSkeleton,
+  InsetSurface,
+  buttonVariants,
+} from "../components/ui";
 import { parseTransactionError } from "../lib/errors";
 import { t, useLanguage } from "../lib/i18n";
 import {
@@ -38,14 +47,11 @@ export default function MisAcuerdosPage() {
     <NovateShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {t(lang, "Active & Closed Agreements", "Acuerdos en Marcha y Cerrados")}
-            </p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight md:text-3xl">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {t(lang, "My Deals", "Mis acuerdos")}
             </h1>
-            <p className="mt-1 text-sm text-muted">
+            <p className="text-sm text-muted-foreground sm:text-base">
               {t(
                 lang,
                 "Signed agreements where you are the dev or the licensed operator.",
@@ -54,66 +60,80 @@ export default function MisAcuerdosPage() {
             </p>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => void refresh()}
-            className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2 text-xs font-semibold transition hover:bg-cream"
           >
-            {t(lang, "Refresh", "Actualizar")}
-          </button>
+            <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+            <span>{t(lang, "Refresh", "Actualizar")}</span>
+          </Button>
         </div>
 
         {error != null && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+          <InsetSurface
+            role="alert"
+            className="border-status-danger-border bg-status-danger-bg text-sm font-medium text-status-danger-fg"
+          >
             {parseTransactionError(error, lang)}
-          </div>
+          </InsetSurface>
         )}
 
         {!identity.address ? (
-          <div className="space-y-2 rounded-2xl border border-border-low bg-card p-10 text-center">
-            <p className="text-sm font-semibold">
-              {t(
-                lang,
-                "Connect your wallet to see your deals.",
-                "Conectá tu wallet para ver tus acuerdos."
-              )}
-            </p>
-            <p className="text-xs text-muted">
-              {t(
-                lang,
-                "Connecting your wallet is your login.",
-                "Conectar tu wallet es tu inicio de sesión."
-              )}
-            </p>
-          </div>
+          <Card className="p-10 text-center">
+            <div className="mx-auto max-w-md space-y-2">
+              <p className="font-display text-lg font-semibold text-foreground">
+                {t(
+                  lang,
+                  "Connect your wallet to see your deals.",
+                  "Conectá tu wallet para ver tus acuerdos."
+                )}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  lang,
+                  "Connecting your wallet is your login.",
+                  "Conectar tu wallet es tu inicio de sesión."
+                )}
+              </p>
+            </div>
+          </Card>
         ) : isLoading && deals.length === 0 ? (
-          <div className="rounded-2xl border border-border-low bg-card p-10 text-center text-sm text-muted">
-            {t(lang, "Loading your deals...", "Cargando tus acuerdos...")}
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <DealCardSkeleton />
+            <DealCardSkeleton />
+            <DealCardSkeleton />
           </div>
         ) : myDeals.length === 0 ? (
-          <div className="space-y-4 rounded-2xl border border-border-low bg-card p-10 text-center">
-            <p className="text-base font-bold">
-              {t(
-                lang,
-                "You don't have any deals yet",
-                "Todavía no tenés acuerdos"
-              )}
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <Link
-                href="/explorar"
-                className="rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-              >
-                {t(lang, "Explore projects", "Explorar proyectos")}
-              </Link>
-              <Link
-                href="/publicar"
-                className="rounded-xl border border-border-low bg-cream/60 px-4 py-2.5 text-xs font-semibold transition hover:bg-cream"
-              >
-                {t(lang, "Publish your project", "Publicar tu proyecto")}
-              </Link>
+          <Card className="p-10 text-center">
+            <div className="mx-auto max-w-md space-y-4">
+              <p className="font-display text-lg font-semibold text-foreground">
+                {t(
+                  lang,
+                  "You don't have any deals yet",
+                  "Todavía no tenés acuerdos"
+                )}
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link
+                  href="/explorar"
+                  className={buttonVariants({ variant: "primary", size: "md" })}
+                >
+                  {t(lang, "Explore projects", "Explorar proyectos")}
+                </Link>
+                <Link
+                  href="/publicar"
+                  className={buttonVariants({
+                    variant: "secondary",
+                    size: "md",
+                  })}
+                >
+                  {t(lang, "Publish your project", "Publicar tu proyecto")}
+                </Link>
+              </div>
             </div>
-          </div>
+          </Card>
         ) : (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {myDeals.map((deal) => {
@@ -122,9 +142,9 @@ export default function MisAcuerdosPage() {
               const splitOpBps = 10_000 - deal.splitDevBps;
 
               return (
-                <article
+                <Card
                   key={deal.id}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-border-low bg-card"
+                  className="flex flex-col overflow-hidden"
                 >
                   <CoverImage
                     src={deal.imageUrl}
@@ -132,77 +152,96 @@ export default function MisAcuerdosPage() {
                     size="card"
                   />
 
-                  <div className="flex flex-1 flex-col justify-between p-5">
+                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span
-                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
-                            isDev
-                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                              : "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                          }`}
-                        >
-                          {isDev
-                            ? t(lang, "You are the dev", "Sos el dev")
-                            : t(lang, "You are the operator", "Sos el operador")}
-                        </span>
+                        <Chip active={isDev} size="sm">
+                          {isDev ? (
+                            <UserCheck
+                              size={13}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Briefcase
+                              size={13}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span>
+                            {isDev
+                              ? t(lang, "You are the dev", "Sos el dev")
+                              : t(
+                                  lang,
+                                  "You are the operator",
+                                  "Sos el operador"
+                                )}
+                          </span>
+                        </Chip>
                         <StatusBadge status={deal.status} lang={lang} />
                       </div>
 
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="truncate text-base font-bold tracking-tight">
+                        <h2 className="font-display min-w-0 truncate text-lg font-semibold tracking-tight text-foreground">
                           {deal.productName}
                         </h2>
                         <CategoryBadge category={deal.category} lang={lang} />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border-low bg-cream/35 p-3 text-xs">
+                      <InsetSurface className="grid grid-cols-2 gap-3 text-xs">
                         <div>
-                          <p className="text-muted">
+                          <p className="text-muted-foreground">
                             {t(lang, "Total revenue", "Facturado")}
                           </p>
-                          <p className="font-mono font-bold tabular-nums">
+                          <p className="mt-0.5 font-semibold tabular-nums text-foreground">
                             {formatUsdc(deal.totalPaid, { lang })} USDC
                           </p>
                         </div>
                         <div>
-                          <p className="text-muted">
+                          <p className="text-muted-foreground">
                             {t(lang, "Streak", "Racha")}
                           </p>
-                          <p className="font-semibold tabular-nums">
+                          <p className="mt-0.5 font-semibold tabular-nums text-foreground">
                             {projected.streak} / {deal.requiredStreak}
                           </p>
                         </div>
                         <div className="col-span-2">
-                          <p className="text-muted">
+                          <p className="text-muted-foreground">
                             {t(lang, "Net split", "Reparto del neto")}
                           </p>
-                          <p className="font-semibold">
+                          <p className="mt-0.5 font-semibold tabular-nums text-foreground">
                             {formatBpsPercent(deal.splitDevBps, lang)} dev /{" "}
                             {formatBpsPercent(splitOpBps, lang)} op.
                           </p>
                         </div>
-                      </div>
+                      </InsetSurface>
                     </div>
 
-                    <div className="mt-4 flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Link
                         href={`/acuerdo?id=${deal.id}`}
-                        className="flex-1 rounded-xl border border-border-low bg-cream/60 px-3 py-2 text-center text-xs font-semibold transition hover:bg-cream"
+                        className={`${buttonVariants({
+                          variant: "secondary",
+                          size: "sm",
+                        })} flex-1`}
                       >
                         {t(lang, "View dashboard", "Ver panel")}
                       </Link>
                       {deal.status === "Active" && (
                         <Link
                           href={`/checkout?id=${deal.id}`}
-                          className="flex-1 rounded-xl bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+                          className={`${buttonVariants({
+                            variant: "primary",
+                            size: "sm",
+                          })} flex-1`}
                         >
                           Checkout
                         </Link>
                       )}
                     </div>
                   </div>
-                </article>
+                </Card>
               );
             })}
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
@@ -11,9 +12,24 @@ import {
   SplitBreakdownCard,
   defaultTermsFormState,
   parseTermsFormState,
+  useSigningPhase,
 } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
-import { useUploadWallet } from "../lib/upload/use-upload-wallet";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Field,
+  Input,
+  InsetSurface,
+  Select,
+  SigningStatusBanner,
+  Textarea,
+  buttonVariants,
+  signingPhaseLabel,
+} from "../components/ui";
 import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import { t, useLanguage } from "../lib/i18n";
@@ -31,6 +47,7 @@ import {
   utf8ByteLength,
   type DealCategory,
 } from "../lib/novate";
+import { useUploadWallet } from "../lib/upload/use-upload-wallet";
 
 export default function PublicarPage() {
   const router = useRouter();
@@ -39,6 +56,7 @@ export default function PublicarPage() {
   const client = useNovateClient();
   const { getExplorerUrl } = useCluster();
   const { lang } = useLanguage();
+  const signing = useSigningPhase();
 
   const [productName, setProductName] = useState("");
   const [productUrl, setProductUrl] = useState("");
@@ -48,6 +66,13 @@ export default function PublicarPage() {
   const [mint, setMint] = useState(DEFAULT_USDC_MINT);
   const [termsState, setTermsState] = useState(defaultTermsFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [touched, setTouched] = useState<{
+    name?: boolean;
+    url?: boolean;
+    description?: boolean;
+    mint?: boolean;
+  }>({});
 
   const nameBytes = utf8ByteLength(productName.trim());
   const urlBytes = utf8ByteLength(productUrl.trim());
@@ -67,8 +92,64 @@ export default function PublicarPage() {
 
   const parsedTerms = parseTermsFormState(termsState, lang);
 
+  const nameError =
+    nameBytes > 32
+      ? t(
+          lang,
+          "Product name exceeds 32 bytes.",
+          "El nombre del producto supera los 32 bytes."
+        )
+      : (touched.name || submitAttempted) && nameBytes === 0
+        ? t(
+            lang,
+            "Enter your product name.",
+            "Ingresá el nombre del producto."
+          )
+        : undefined;
+
+  const urlError =
+    urlBytes > 128
+      ? t(
+          lang,
+          "Product link exceeds 128 bytes.",
+          "El link del producto supera los 128 bytes."
+        )
+      : (touched.url || submitAttempted) && urlBytes === 0
+        ? t(
+            lang,
+            "Enter the product URL.",
+            "Ingresá el link del producto."
+          )
+        : undefined;
+
+  const descError =
+    descBytes > 200
+      ? t(
+          lang,
+          "Description exceeds 200 bytes.",
+          "La descripción supera los 200 bytes."
+        )
+      : (touched.description || submitAttempted) && descBytes === 0
+        ? t(
+            lang,
+            "Write a short description (up to 200 bytes).",
+            "Escribí una descripción corta (hasta 200 bytes)."
+          )
+        : undefined;
+
+  const mintError =
+    (touched.mint || submitAttempted) && mint.trim().length === 0
+      ? t(
+          lang,
+          "Enter the payment token mint address.",
+          "Ingresá la dirección mint del token de cobro."
+        )
+      : undefined;
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitAttempted(true);
+
     if (!identity.address) {
       toast.error(
         t(
@@ -80,21 +161,31 @@ export default function PublicarPage() {
       return;
     }
 
-    if (!parsedTerms.terms || parsedTerms.error) {
+    if (nameBytes === 0 || nameBytes > 32) {
+      document.getElementById("productName")?.focus();
       toast.error(
-        parsedTerms.error ??
-          t(lang, "Check your terms.", "Revisá las condiciones.")
+        nameError ?? t(lang, "Check the product name.", "Revisá el nombre del producto.")
       );
       return;
     }
 
-    if (descBytes > 200) {
+    if (urlBytes === 0 || urlBytes > 128) {
+      document.getElementById("productUrl")?.focus();
       toast.error(
-        t(
-          lang,
-          "Description exceeds 200 bytes.",
-          "La descripción supera los 200 bytes."
-        )
+        urlError ?? t(lang, "Check the product link.", "Revisá el link del producto.")
+      );
+      return;
+    }
+
+    if (descBytes === 0 || descBytes > 200) {
+      document.getElementById("description")?.focus();
+      toast.error(
+        descError ??
+          t(
+            lang,
+            "Description must be between 1 and 200 bytes.",
+            "La descripción debe tener entre 1 y 200 bytes."
+          )
       );
       return;
     }
@@ -110,19 +201,29 @@ export default function PublicarPage() {
       return;
     }
 
+    if (!parsedTerms.terms || parsedTerms.error) {
+      toast.error(
+        parsedTerms.error ??
+          t(lang, "Check your terms.", "Revisá las condiciones.")
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const { deal, signature } = await client.createDeal(
-        {
-          productName,
-          productUrl,
-          description,
-          category,
-          imageUrl,
-          mint,
-          ...parsedTerms.terms,
-        },
-        identity.address
+      const { deal, signature } = await signing.run(() =>
+        client.createDeal(
+          {
+            productName,
+            productUrl,
+            description,
+            category,
+            imageUrl,
+            mint,
+            ...parsedTerms.terms!,
+          },
+          identity.address!
+        )
       );
       toast.success(
         t(
@@ -155,14 +256,11 @@ export default function PublicarPage() {
     <NovateShell>
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {t(lang, "Publish Project", "Publicar Proyecto")}
-            </p>
-            <h1 className="mt-1 text-2xl font-black tracking-tight md:text-3xl">
+          <div className="max-w-2xl space-y-1.5">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {t(lang, "Publish your side project", "Publicá tu proyecto")}
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">
+            <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
               {t(
                 lang,
                 "Set your initial revenue-share and buyout terms. While Open, you can edit them anytime from My Listings or negotiate privately with operators.",
@@ -172,212 +270,276 @@ export default function PublicarPage() {
           </div>
           <Link
             href="/explorar"
-            className="rounded-xl border border-border-low bg-card px-3.5 py-2 text-xs font-semibold transition hover:bg-cream"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
-            ← {t(lang, "Back to Explore", "Volver a Explorar")}
+            <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
+            <span>{t(lang, "Back to Explore", "Volver a Explorar")}</span>
           </Link>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="grid gap-6 lg:grid-cols-[1.4fr_1fr]"
+          noValidate
+          className="grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-start"
         >
           <div className="space-y-6">
-            {/* 1. Product */}
-            <section className="space-y-4 rounded-2xl border border-border-low bg-card p-5">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                1. {t(lang, "Product details", "Datos del producto")}
-              </h2>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <label htmlFor="productName" className="font-semibold">
-                    {t(lang, "Product name", "Nombre del producto")}
-                  </label>
-                  <span
-                    className={
-                      nameBytes > 32
-                        ? "font-semibold text-destructive"
-                        : "text-muted"
-                    }
-                  >
-                    {nameBytes} / 32 bytes
-                  </span>
-                </div>
-                <input
+            {/* 1. Producto */}
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {t(lang, "Product details", "Datos del producto")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Field
                   id="productName"
-                  type="text"
+                  label={t(lang, "Product name", "Nombre del producto")}
+                  labelAside={
+                    <span
+                      className={
+                        nameBytes > 32
+                          ? "font-semibold tabular-nums text-status-danger-fg"
+                          : "tabular-nums"
+                      }
+                    >
+                      {nameBytes} / 32 bytes
+                    </span>
+                  }
+                  error={nameError}
                   required
-                  value={productName}
-                  onChange={(e) => setProductName(e.target.value)}
-                  placeholder={t(
-                    lang,
-                    "e.g. Solana Whale Alerts Bot",
-                    "Ej. Bot de Alertas Telegram"
+                >
+                  {({ id, describedBy, invalid }) => (
+                    <Input
+                      id={id}
+                      type="text"
+                      required
+                      invalid={invalid}
+                      aria-describedby={describedBy}
+                      value={productName}
+                      onChange={(e) => setProductName(e.target.value)}
+                      onBlur={() =>
+                        setTouched((prev) => ({ ...prev, name: true }))
+                      }
+                      placeholder={t(
+                        lang,
+                        "e.g. Solana Whale Alerts Bot",
+                        "Ej. Bot de Alertas Telegram"
+                      )}
+                    />
                   )}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition focus:border-foreground"
-                />
-              </div>
+                </Field>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <label htmlFor="productUrl" className="font-semibold">
-                    {t(lang, "Product link", "Link del producto")}
-                  </label>
-                  <span
-                    className={
-                      urlBytes > 128
-                        ? "font-semibold text-destructive"
-                        : "text-muted"
-                    }
-                  >
-                    {urlBytes} / 128 bytes
-                  </span>
-                </div>
-                <input
+                <Field
                   id="productUrl"
-                  type="url"
-                  required
-                  value={productUrl}
-                  onChange={(e) => setProductUrl(e.target.value)}
-                  placeholder="https://my-product.dev"
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition focus:border-foreground"
-                />
-                <p className="text-[11px] text-muted">
-                  {t(
+                  label={t(lang, "Product link", "Link del producto")}
+                  labelAside={
+                    <span
+                      className={
+                        urlBytes > 128
+                          ? "font-semibold tabular-nums text-status-danger-fg"
+                          : "tabular-nums"
+                      }
+                    >
+                      {urlBytes} / 128 bytes
+                    </span>
+                  }
+                  hint={t(
                     lang,
                     "Website, App Store / Chrome Web Store, bot link, or docs. Source code stays private and is handed off off-chain upon signing.",
                     "Web, link de App Store / Chrome Web Store, bot o documentación. No se pide repo: el código se entrega off-chain al firmar."
                   )}
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="category" className="block text-xs font-semibold">
-                  {t(lang, "Category", "Categoría")}
-                </label>
-                <select
-                  id="category"
-                  value={category}
-                  onChange={(e) =>
-                    setCategory(Number(e.target.value) as DealCategory)
-                  }
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition focus:border-foreground"
+                  error={urlError}
+                  required
                 >
-                  {DEAL_CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {lang === "en" ? c.labelEn : c.labelEs}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <label htmlFor="description" className="font-semibold">
-                    {t(lang, "Short description", "Descripción corta")}
-                  </label>
-                  <span
-                    className={
-                      descBytes > 200
-                        ? "font-semibold text-destructive"
-                        : "text-muted"
-                    }
-                  >
-                    {descBytes} / 200 bytes
-                  </span>
-                </div>
-                <textarea
-                  id="description"
-                  rows={3}
-                  required
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder={t(
-                    lang,
-                    "What does the product do, current traction or stack (up to 200 bytes)...",
-                    "Qué hace el producto, tracción actual o stack (hasta 200 bytes)..."
+                  {({ id, describedBy, invalid }) => (
+                    <Input
+                      id={id}
+                      type="url"
+                      required
+                      invalid={invalid}
+                      aria-describedby={describedBy}
+                      value={productUrl}
+                      onChange={(e) => setProductUrl(e.target.value)}
+                      onBlur={() =>
+                        setTouched((prev) => ({ ...prev, url: true }))
+                      }
+                      placeholder="https://my-product.dev"
+                    />
                   )}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition focus:border-foreground"
-                />
-              </div>
+                </Field>
 
-              <ImagePickerField
-                imageUrl={imageUrl}
-                onChange={setImageUrl}
-                wallet={uploadWallet}
-                lang={lang}
-              />
-
-              <div className="space-y-1.5">
-                <label htmlFor="mint" className="block text-xs font-semibold">
-                  {t(lang, "Payment token mint (test USDC)", "Mint del token de cobro (USDC de prueba)")}
-                </label>
-                <input
-                  id="mint"
-                  type="text"
+                <Field
+                  id="category"
+                  label={t(lang, "Category", "Categoría")}
                   required
-                  value={mint}
-                  onChange={(e) => setMint(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-mono text-xs outline-none transition focus:border-foreground"
+                >
+                  {({ id, describedBy, invalid }) => (
+                    <Select
+                      id={id}
+                      invalid={invalid}
+                      aria-describedby={describedBy}
+                      value={category}
+                      onChange={(e) =>
+                        setCategory(Number(e.target.value) as DealCategory)
+                      }
+                    >
+                      {DEAL_CATEGORIES.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {lang === "en" ? c.labelEn : c.labelEs}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
+
+                <Field
+                  id="description"
+                  label={t(lang, "Short description", "Descripción corta")}
+                  labelAside={
+                    <span
+                      className={
+                        descBytes > 200
+                          ? "font-semibold tabular-nums text-status-danger-fg"
+                          : "tabular-nums"
+                      }
+                    >
+                      {descBytes} / 200 bytes
+                    </span>
+                  }
+                  error={descError}
+                  required
+                >
+                  {({ id, describedBy, invalid }) => (
+                    <Textarea
+                      id={id}
+                      rows={3}
+                      required
+                      invalid={invalid}
+                      aria-describedby={describedBy}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      onBlur={() =>
+                        setTouched((prev) => ({ ...prev, description: true }))
+                      }
+                      placeholder={t(
+                        lang,
+                        "What does the product do, current traction or stack (up to 200 bytes)…",
+                        "Qué hace el producto, tracción actual o stack (hasta 200 bytes)…"
+                      )}
+                    />
+                  )}
+                </Field>
+
+                <ImagePickerField
+                  imageUrl={imageUrl}
+                  onChange={setImageUrl}
+                  wallet={uploadWallet}
+                  lang={lang}
                 />
-              </div>
-            </section>
+              </CardContent>
+            </Card>
 
-            {/* 2. Terms */}
-            <section className="space-y-4 rounded-2xl border border-border-low bg-card p-5">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                2. {t(lang, "Split, goals & buyout formula", "Reparto, metas y fórmula de compra")}
-              </h2>
-
-              <NegotiableTermsFormFields
-                value={termsState}
-                onChange={setTermsState}
-                lang={lang}
-              />
-            </section>
+            {/* 2. Condiciones */}
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {t(
+                    lang,
+                    "Split, goals & buyout formula",
+                    "Reparto, metas y fórmula de compra"
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <NegotiableTermsFormFields
+                  value={termsState}
+                  onChange={setTermsState}
+                  lang={lang}
+                  advancedExtra={
+                    <Field
+                      id="mint"
+                      label={t(
+                        lang,
+                        "Payment token mint (test USDC)",
+                        "Mint del token de cobro (USDC de prueba)"
+                      )}
+                      hint={t(
+                        lang,
+                        "Defaults to the devnet test USDC mint.",
+                        "Por defecto usa el mint de USDC de prueba en devnet."
+                      )}
+                      error={mintError}
+                      required
+                    >
+                      {({ id, describedBy, invalid }) => (
+                        <Input
+                          id={id}
+                          type="text"
+                          mono
+                          required
+                          invalid={invalid}
+                          aria-describedby={describedBy}
+                          value={mint}
+                          onChange={(e) => setMint(e.target.value)}
+                          onBlur={() =>
+                            setTouched((prev) => ({ ...prev, mint: true }))
+                          }
+                        />
+                      )}
+                    </Field>
+                  }
+                />
+              </CardContent>
+            </Card>
           </div>
 
-          {/* Sidebar summary */}
-          <aside className="space-y-5">
-            <div className="sticky top-6 space-y-5">
-              <div className="space-y-4 rounded-2xl border border-border-low bg-card p-5">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
+          {/* Resumen fijo al costado en escritorio */}
+          <aside className="lg:sticky lg:top-24">
+            <Card>
+              <CardHeader>
+                <CardTitle>
                   {t(lang, "Publication summary", "Resumen de publicación")}
-                </h2>
-
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted">Dev wallet</span>
-                    <span className="font-mono font-medium">
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">Dev wallet</span>
+                    <span
+                      className={
+                        identity.address
+                          ? "font-mono text-xs tabular-nums text-foreground"
+                          : "text-xs text-muted-foreground"
+                      }
+                    >
                       {identity.address
                         ? ellipsify(identity.address, 4)
                         : t(lang, "Disconnected", "Sin conectar")}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">
                       {t(lang, "Novate fee", "Comisión Novate")}
                     </span>
-                    <span className="font-mono font-semibold">
+                    <span className="font-semibold tabular-nums text-foreground">
                       {formatBpsPercent(DEFAULT_PLATFORM_FEE_BPS, lang)}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">
                       {t(lang, "Net split", "Reparto neto")}
                     </span>
-                    <span className="font-mono font-semibold">
+                    <span className="font-semibold tabular-nums text-foreground">
                       {formatBpsPercent(splitDevBps, lang)} dev /{" "}
                       {formatBpsPercent(10_000 - splitDevBps, lang)}{" "}
                       {t(lang, "op.", "op.")}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-muted">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">
                       {t(lang, "Buyout unlocks after", "Compra habilitada tras")}
                     </span>
-                    <span className="font-semibold">
+                    <span className="font-semibold tabular-nums text-foreground">
                       {termsState.requiredStreak || "—"}{" "}
                       {t(lang, "periods ≥", "períodos ≥")}{" "}
                       {parsedTerms.terms
@@ -400,34 +562,33 @@ export default function PublicarPage() {
                 />
 
                 {!identity.address && (
-                  <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                  <InsetSurface className="border-status-waiting-border bg-status-waiting-bg text-xs font-medium text-status-waiting-fg">
                     {t(
                       lang,
                       "Connecting your wallet is your login — connect top-right to publish.",
                       "Conectar tu wallet es tu inicio de sesión: conectala arriba a la derecha para publicar."
                     )}
-                  </p>
+                  </InsetSurface>
                 )}
 
-                <button
+                <SigningStatusBanner phase={signing.phase} lang={lang} />
+
+                <Button
                   type="submit"
-                  disabled={
-                    isSubmitting ||
-                    Boolean(parsedTerms.error) ||
-                    nameBytes > 32 ||
-                    urlBytes > 128 ||
-                    descBytes > 200 ||
-                    imageBytes > 200 ||
-                    !identity.address
+                  variant="primary"
+                  size="lg"
+                  loading={isSubmitting}
+                  loadingText={
+                    signingPhaseLabel(signing.phase, lang) ||
+                    t(lang, "Publishing…", "Publicando…")
                   }
-                  className="w-full cursor-pointer rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+                  disabled={isSubmitting || !identity.address}
+                  className="w-full"
                 >
-                  {isSubmitting
-                    ? t(lang, "Publishing...", "Publicando...")
-                    : t(lang, "Publish project", "Publicar proyecto")}
-                </button>
-              </div>
-            </div>
+                  {t(lang, "Publish project", "Publicar proyecto")}
+                </Button>
+              </CardContent>
+            </Card>
           </aside>
         </form>
       </div>

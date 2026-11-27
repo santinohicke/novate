@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  ArrowRight,
+  BadgeCheck,
+  Check,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
@@ -13,6 +21,7 @@ import {
   StatusBadge,
   parseTermsFormState,
   termsFormFromNegotiableTerms,
+  useSigningPhase,
   type TermsFormState,
 } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
@@ -20,6 +29,27 @@ import {
   PaymentButtonPanel,
   nonActivePaymentButtonReason,
 } from "../components/payment-button-builder";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Chip,
+  InsetSurface,
+  SigningStatusBanner,
+  Skeleton,
+  StatusChip,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+  buttonVariants,
+  signingPhaseLabel,
+} from "../components/ui";
 import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import { t, useLanguage } from "../lib/i18n";
@@ -46,6 +76,25 @@ export default function DealPanelPage() {
   );
 }
 
+function DealPanelSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Card className="overflow-hidden">
+        <Skeleton className="aspect-video max-h-80 w-full rounded-none" />
+        <div className="space-y-3 p-6">
+          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-4 w-full max-w-xl" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+      </Card>
+      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <Skeleton className="h-72 w-full rounded-2xl" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
+      </div>
+    </div>
+  );
+}
+
 function DealPanelPageContent() {
   const id = useSearchParams().get("id") ?? "";
   const { deal, isLoading, error, refresh } = useNovateDealState(id);
@@ -55,6 +104,7 @@ function DealPanelPageContent() {
   const client = useNovateClient();
   const { getExplorerUrl } = useCluster();
   const { lang } = useLanguage();
+  const signing = useSigningPhase();
 
   const [busyAction, setBusyAction] = useState<
     | "accept"
@@ -71,7 +121,7 @@ function DealPanelPageContent() {
   const [showNegForm, setShowNegForm] = useState(false);
   const [negFormState, setNegFormState] = useState<TermsFormState | null>(null);
 
-  // Negociación privada del operador actual para este proyecto (punto 12: solo visible a sus partes).
+  // Negociación privada del operador actual para este proyecto (solo visible a sus partes).
   const myOperatorNegotiation = useMemo(() => {
     if (!identity.address || !deal) return null;
     if (identity.address === deal.dev) return null;
@@ -92,9 +142,7 @@ function DealPanelPageContent() {
   if (isLoading && !deal) {
     return (
       <NovateShell>
-        <div className="rounded-2xl border border-border-low bg-card p-8 text-center text-sm text-muted">
-          {t(lang, "Loading project...", "Cargando proyecto...")}
-        </div>
+        <DealPanelSkeleton />
       </NovateShell>
     );
   }
@@ -102,22 +150,29 @@ function DealPanelPageContent() {
   if (!deal) {
     return (
       <NovateShell>
-        <div className="space-y-3 rounded-2xl border border-border-low bg-card p-8 text-center">
-          <h1 className="text-lg font-bold">
-            {t(lang, "Project not found", "Proyecto no encontrado")}
-          </h1>
-          {error != null && (
-            <p className="text-xs text-destructive">
-              {parseTransactionError(error, lang)}
-            </p>
-          )}
-          <Link
-            href="/explorar"
-            className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-          >
-            {t(lang, "Back to Explore", "Volver a Explorar")}
-          </Link>
-        </div>
+        <Card className="mx-auto max-w-lg p-8 text-center">
+          <div className="space-y-4">
+            <h1 className="font-display text-xl font-bold text-foreground">
+              {t(lang, "Project not found", "Proyecto no encontrado")}
+            </h1>
+            {error != null && (
+              <p
+                role="alert"
+                className="text-sm font-medium text-status-danger-fg"
+              >
+                {parseTransactionError(error, lang)}
+              </p>
+            )}
+            <div>
+              <Link
+                href="/explorar"
+                className={buttonVariants({ variant: "primary", size: "md" })}
+              >
+                {t(lang, "Back to Explore", "Volver a Explorar")}
+              </Link>
+            </div>
+          </div>
+        </Card>
       </NovateShell>
     );
   }
@@ -132,6 +187,7 @@ function DealPanelPageContent() {
     identity.address != null &&
     deal.operator != null &&
     identity.address === deal.operator;
+  const isBusy = busyAction !== null;
 
   const currentPeriodPct =
     deal.threshold > 0n
@@ -145,6 +201,7 @@ function DealPanelPageContent() {
     const url = `${window.location.origin}/checkout?id=${deal.id}`;
     await navigator.clipboard.writeText(url);
     setCopiedCheckout(true);
+    toast.success(t(lang, "Checkout link copied", "Link de checkout copiado"));
     setTimeout(() => setCopiedCheckout(false), 2000);
   };
 
@@ -173,10 +230,8 @@ function DealPanelPageContent() {
     }
     setBusyAction("accept");
     try {
-      const res = await client.acceptDeal(
-        deal.id,
-        identity.address,
-        deal.termsVersion
+      const res = await signing.run(() =>
+        client.acceptDeal(deal.id, identity.address!, deal.termsVersion)
       );
       toast.success(
         t(
@@ -200,15 +255,15 @@ function DealPanelPageContent() {
     if (!identity.address || !negFormState) return;
     const parsed = parseTermsFormState(negFormState, lang);
     if (!parsed.terms || parsed.error) {
-      toast.error(parsed.error ?? t(lang, "Invalid terms.", "Condiciones inválidas."));
+      toast.error(
+        parsed.error ?? t(lang, "Invalid terms.", "Condiciones inválidas.")
+      );
       return;
     }
     setBusyAction("open_neg");
     try {
-      const res = await client.openNegotiation(
-        deal.id,
-        parsed.terms,
-        identity.address
+      const res = await signing.run(() =>
+        client.openNegotiation(deal.id, parsed.terms!, identity.address!)
       );
       setShowNegForm(false);
       toast.success(
@@ -230,9 +285,8 @@ function DealPanelPageContent() {
     if (!identity.address || !myOperatorNegotiation) return;
     setBusyAction("accept_neg");
     try {
-      const res = await client.acceptNegotiation(
-        myOperatorNegotiation.id,
-        identity.address
+      const res = await signing.run(() =>
+        client.acceptNegotiation(myOperatorNegotiation.id, identity.address!)
       );
       toast.success(
         t(
@@ -253,15 +307,19 @@ function DealPanelPageContent() {
     if (!identity.address || !myOperatorNegotiation || !negFormState) return;
     const parsed = parseTermsFormState(negFormState, lang);
     if (!parsed.terms || parsed.error) {
-      toast.error(parsed.error ?? t(lang, "Invalid terms.", "Condiciones inválidas."));
+      toast.error(
+        parsed.error ?? t(lang, "Invalid terms.", "Condiciones inválidas.")
+      );
       return;
     }
     setBusyAction("counter_neg");
     try {
-      const res = await client.counterOffer(
-        myOperatorNegotiation.id,
-        parsed.terms,
-        identity.address
+      const res = await signing.run(() =>
+        client.counterOffer(
+          myOperatorNegotiation.id,
+          parsed.terms!,
+          identity.address!
+        )
       );
       setShowNegForm(false);
       toast.success(
@@ -279,9 +337,8 @@ function DealPanelPageContent() {
     if (!identity.address || !myOperatorNegotiation) return;
     setBusyAction("close_neg");
     try {
-      const res = await client.closeNegotiation(
-        myOperatorNegotiation.id,
-        identity.address
+      const res = await signing.run(() =>
+        client.closeNegotiation(myOperatorNegotiation.id, identity.address!)
       );
       setShowNegForm(false);
       toast.success(
@@ -308,7 +365,9 @@ function DealPanelPageContent() {
     }
     setBusyAction("buyout");
     try {
-      const res = await client.buyoutDeal(deal.id, identity.address);
+      const res = await signing.run(() =>
+        client.buyoutDeal(deal.id, identity.address!)
+      );
       toast.success(
         t(
           lang,
@@ -339,7 +398,9 @@ function DealPanelPageContent() {
     }
     setBusyAction("revert");
     try {
-      const res = await client.revertDeal(deal.id, identity.address);
+      const res = await signing.run(() =>
+        client.revertDeal(deal.id, identity.address!)
+      );
       toast.success(
         t(
           lang,
@@ -360,676 +421,975 @@ function DealPanelPageContent() {
   return (
     <NovateShell>
       <div className="space-y-6">
-        {/* Portada grande + cabecera */}
-        <section className="overflow-hidden rounded-2xl border border-border-low bg-card">
+        {/* Portada grande y título */}
+        <Card className="overflow-hidden">
           <CoverImage src={deal.imageUrl} alt={deal.productName} size="detail" />
 
-          <div className="flex flex-wrap items-start justify-between gap-4 p-6">
-            <div className="max-w-2xl space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-black tracking-tight md:text-3xl">
+          <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
+            <div className="min-w-0 max-w-2xl space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                   {deal.productName}
                 </h1>
                 <StatusBadge status={deal.status} lang={lang} />
                 <CategoryBadge category={deal.category} lang={lang} />
-                <span className="rounded-md border border-border-low bg-cream/60 px-2 py-0.5 font-mono text-xs font-semibold">
+                <Chip size="sm" className="tabular-nums">
                   v{deal.termsVersion}
-                </span>
+                </Chip>
                 {projected.buyoutUnlocked && deal.status === "Active" && (
-                  <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
-                    {t(lang, "Buyout unlocked", "Compra habilitada")}
-                  </span>
+                  <Chip active size="sm">
+                    <BadgeCheck size={13} strokeWidth={2} aria-hidden="true" />
+                    <span>{t(lang, "Buyout unlocked", "Compra habilitada")}</span>
+                  </Chip>
                 )}
               </div>
 
               {deal.description && (
-                <p className="text-sm leading-relaxed text-foreground/90">
+                <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
                   {deal.description}
                 </p>
               )}
 
-              <a
-                href={deal.productUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block text-sm text-muted underline underline-offset-2 hover:text-foreground"
-              >
-                {deal.productUrl} ↗
-              </a>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+                <a
+                  href={deal.productUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-w-0 items-center gap-1.5 break-all font-medium text-accent-ink underline hover:opacity-80"
+                >
+                  <span>{deal.productUrl}</span>
+                  <ExternalLink
+                    size={13}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="shrink-0"
+                  />
+                </a>
 
-              <p className="font-mono text-xs text-muted">
-                #{deal.dealId.toString()} · {ellipsify(deal.id, 8)}
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  #{deal.dealId.toString()} · {ellipsify(deal.id, 8)}
+                </span>
+
                 {!IS_MOCK_MODE && (
-                  <>
-                    {" "}
-                    ·{" "}
+                  <a
+                    href={getExplorerUrl(`/address/${deal.id}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline hover:text-foreground"
+                  >
+                    <span>{t(lang, "Verify on Solana", "Verificar en Solana")}</span>
+                    <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void refresh()}
+            >
+              <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{t(lang, "Refresh", "Actualizar")}</span>
+            </Button>
+          </div>
+        </Card>
+
+        {/* Dos columnas: izquierda condiciones/estado, derecha panel fijo de acción según rol */}
+        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+          {/* Columna izquierda: condiciones (tabla clara) y estado */}
+          <div className="space-y-6">
+            {deal.status !== "Open" && (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      {t(lang, "Total billed", "Total facturado")}
+                    </p>
+                    <p className="mt-1 font-display text-xl font-bold tabular-nums text-foreground">
+                      {formatUsdc(deal.totalPaid, { lang })}{" "}
+                      <span className="font-sans text-xs font-normal text-muted-foreground">
+                        USDC
+                      </span>
+                    </p>
+                  </Card>
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      {t(lang, "Dev received", "Dev cobrado")}
+                    </p>
+                    <p className="mt-1 font-display text-xl font-bold tabular-nums text-accent-ink">
+                      {formatUsdc(deal.totalDev, { lang })}{" "}
+                      <span className="font-sans text-xs font-normal text-muted-foreground">
+                        USDC
+                      </span>
+                    </p>
+                  </Card>
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      {t(lang, "Operator received", "Operador cobrado")}
+                    </p>
+                    <p className="mt-1 font-display text-xl font-bold tabular-nums text-foreground">
+                      {formatUsdc(deal.totalOperator, { lang })}{" "}
+                      <span className="font-sans text-xs font-normal text-muted-foreground">
+                        USDC
+                      </span>
+                    </p>
+                  </Card>
+                  <Card className="p-4">
+                    <p className="text-xs text-muted-foreground">
+                      {t(lang, "Platform", "Plataforma")} (
+                      {formatBpsPercent(deal.platformFeeBps, lang)})
+                    </p>
+                    <p className="mt-1 font-display text-xl font-bold tabular-nums text-foreground">
+                      {formatUsdc(deal.totalPlatform, { lang })}{" "}
+                      <span className="font-sans text-xs font-normal text-muted-foreground">
+                        USDC
+                      </span>
+                    </p>
+                  </Card>
+                </div>
+
+                {/* Racha y período en curso */}
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between gap-3">
+                    <CardTitle>
+                      {t(lang, "Streak & periods", "Racha y períodos")}
+                    </CardTitle>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
+                      {projected.streak} / {deal.requiredStreak}{" "}
+                      {t(lang, "completed", "cumplidos")}
+                    </span>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div
+                      className="flex gap-2"
+                      aria-label={t(
+                        lang,
+                        `${projected.streak} of ${deal.requiredStreak} periods completed`,
+                        `${projected.streak} de ${deal.requiredStreak} períodos cumplidos`
+                      )}
+                    >
+                      {Array.from({ length: deal.requiredStreak }).map(
+                        (_, idx) => {
+                          const filled = idx < projected.streak;
+                          return (
+                            <div
+                              key={idx}
+                              className={`h-2.5 flex-1 rounded-full ${
+                                filled
+                                  ? "bg-accent-ink"
+                                  : "border border-border bg-surface"
+                              }`}
+                            />
+                          );
+                        }
+                      )}
+                    </div>
+
+                    {deal.status === "Active" ? (
+                      <InsetSurface className="space-y-2.5">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                          <span className="font-semibold text-foreground">
+                            {t(lang, "Current period", "Período en curso")} (#
+                            {projected.currentPeriodIndex + 1})
+                          </span>
+                          <span className="tabular-nums text-muted-foreground">
+                            {t(lang, "Closes in", "Cierra en")}{" "}
+                            {formatDuration(projected.secondsLeftInPeriod, lang)}
+                          </span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-card">
+                          <div
+                            className="h-full bg-accent-ink transition-[width] duration-200 motion-reduce:transition-none"
+                            style={{ width: `${currentPeriodPct}%` }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs tabular-nums">
+                          <span className="font-medium text-foreground">
+                            {t(lang, "Collected:", "Recaudado:")}{" "}
+                            {formatUsdc(projected.currentPeriodRevenue, {
+                              lang,
+                            })}{" "}
+                            USDC
+                          </span>
+                          <span className="text-muted-foreground">
+                            {t(lang, "Goal:", "Meta:")}{" "}
+                            {formatUsdc(deal.threshold, { lang })} USDC
+                          </span>
+                        </div>
+                      </InsetSurface>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {deal.status === "Bought" &&
+                          t(
+                            lang,
+                            "Deal closed after operator buyout.",
+                            "El acuerdo se cerró tras la compra del operador."
+                          )}
+                        {deal.status === "Reverted" &&
+                          t(
+                            lang,
+                            "Deal closed after reverting to the dev.",
+                            "El acuerdo se cerró tras la reversión al dev."
+                          )}
+                      </p>
+                    )}
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <InsetSurface>
+                        <p className="text-xs text-muted-foreground">
+                          {t(lang, "Buyout unlocked", "Compra habilitada")}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-foreground">
+                          {projected.buyoutUnlocked
+                            ? t(lang, "Yes (unlocked)", "Sí (desbloqueada)")
+                            : t(
+                                lang,
+                                `No (${Math.max(0, deal.requiredStreak - projected.streak)} left)`,
+                                `No (faltan ${Math.max(0, deal.requiredStreak - projected.streak)} períodos)`
+                              )}
+                        </p>
+                      </InsetSurface>
+                      <InsetSurface>
+                        <p className="text-xs text-muted-foreground">
+                          {t(
+                            lang,
+                            "Monthly rev (streak)",
+                            "Ingreso mensual (racha)"
+                          )}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                          {projected.monthlyRevenue !== null
+                            ? `${formatUsdc(projected.monthlyRevenue, { lang })} USDC`
+                            : t(
+                                lang,
+                                "Set on streak",
+                                "Se fija al completar racha"
+                              )}
+                        </p>
+                      </InsetSurface>
+                    </div>
+                  </CardContent>
+                </Card>
+              </>
+            )}
+
+            {/* Tabla clara de condiciones */}
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-baseline justify-between gap-2">
+                <CardTitle>
+                  {deal.status === "Open"
+                    ? t(
+                        lang,
+                        `Published terms (v${deal.termsVersion})`,
+                        `Condiciones publicadas (v${deal.termsVersion})`
+                      )
+                    : t(lang, "Agreed terms", "Condiciones pactadas")}
+                </CardTitle>
+                {deal.status === "Open" && (
+                  <span className="text-xs text-muted-foreground">
+                    {t(
+                      lang,
+                      "Anyone can sign as-is",
+                      "Cualquiera puede firmar tal cual"
+                    )}
+                  </span>
+                )}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <TableContainer>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>{t(lang, "Rule", "Regla")}</TableHead>
+                        <TableHead numeric>{t(lang, "Value", "Valor")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      <TableRow>
+                        <TableCell className="text-muted-foreground">
+                          {t(lang, "Net revenue split", "Reparto del neto")}
+                        </TableCell>
+                        <TableCell numeric className="font-semibold">
+                          {formatBpsPercent(deal.splitDevBps, lang)} dev /{" "}
+                          {formatBpsPercent(splitOpBps, lang)}{" "}
+                          {t(lang, "operator", "operador")}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-muted-foreground">
+                          {t(lang, "Novate platform fee", "Comisión Novate")}
+                        </TableCell>
+                        <TableCell numeric>
+                          {formatBpsPercent(deal.platformFeeBps, lang)}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-muted-foreground">
+                          {t(lang, "Goal per period", "Meta por período")}
+                        </TableCell>
+                        <TableCell numeric className="font-semibold">
+                          {formatUsdc(deal.threshold, { lang })} USDC
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-muted-foreground">
+                          {t(lang, "Required streak", "Racha requerida")}
+                        </TableCell>
+                        <TableCell numeric>
+                          {deal.requiredStreak}{" "}
+                          {t(lang, "periods", "períodos")}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-muted-foreground">
+                          {t(lang, "Period duration", "Duración del período")}
+                        </TableCell>
+                        <TableCell numeric>
+                          {formatDuration(deal.periodSecs, lang)}
+                        </TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell className="text-muted-foreground">
+                          {t(lang, "Inactivity timeout", "Plazo máx. sin ventas")}
+                        </TableCell>
+                        <TableCell numeric>
+                          {formatDuration(deal.inactivitySecs, lang)}
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+
+                <FormulaBreakdown formula={deal.priceFormula} lang={lang} />
+              </CardContent>
+            </Card>
+
+            {/* Partes y verificación */}
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {IS_MOCK_MODE
+                    ? t(lang, "Accounts & event history", "Partes e historial")
+                    : t(
+                        lang,
+                        "Accounts & on-chain verification",
+                        "Partes y verificación on-chain"
+                      )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">Dev</span>
+                    <span className="font-mono text-xs tabular-nums text-foreground">
+                      {ellipsify(deal.dev, 8)}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      {t(lang, "Licensed operator", "Operador titular")}
+                    </span>
+                    <span
+                      className={
+                        deal.operator
+                          ? "font-mono text-xs tabular-nums text-foreground"
+                          : "text-xs text-muted-foreground"
+                      }
+                    >
+                      {deal.operator
+                        ? ellipsify(deal.operator, 8)
+                        : t(lang, "Unassigned", "Sin asignar")}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      {t(lang, "Treasury", "Tesorería")}
+                    </span>
+                    <span className="font-mono text-xs tabular-nums text-foreground">
+                      {ellipsify(deal.treasury, 8)}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">USDC Mint</span>
+                    <span className="font-mono text-xs tabular-nums text-foreground">
+                      {ellipsify(deal.mint, 8)}
+                    </span>
+                  </div>
+                </div>
+
+                {IS_MOCK_MODE ? (
+                  <div className="max-h-72 space-y-2 overflow-y-auto border-t border-border pt-4 pr-1">
+                    {[...deal.events].reverse().map((ev) => (
+                      <InsetSurface key={ev.id} className="space-y-1 p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-foreground">
+                            {ev.type}
+                          </span>
+                          <span className="font-mono tabular-nums text-muted-foreground">
+                            {ellipsify(ev.actor, 4)}
+                          </span>
+                        </div>
+                        {ev.amount !== undefined && (
+                          <p className="font-medium tabular-nums text-foreground">
+                            {formatUsdc(ev.amount, { lang })} USDC
+                          </p>
+                        )}
+                        {ev.note && (
+                          <p className="text-muted-foreground">{ev.note}</p>
+                        )}
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          tx: {ev.signature}
+                        </p>
+                      </InsetSurface>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3 border-t border-border pt-4 text-xs text-muted-foreground">
+                    <p className="leading-relaxed">
+                      {t(
+                        lang,
+                        "All totals and streak counters live on the deal PDA account on Solana.",
+                        "Los totales y la racha se leen directamente de la cuenta PDA del acuerdo en Solana."
+                      )}
+                    </p>
                     <a
                       href={getExplorerUrl(`/address/${deal.id}`)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="underline underline-offset-2 hover:text-foreground"
+                      className={buttonVariants({
+                        variant: "secondary",
+                        size: "sm",
+                      })}
                     >
-                      {t(lang, "Verify on Solana", "Verificar en Solana")}
-                    </a>
-                  </>
-                )}
-              </p>
-            </div>
-
-            <div className="flex flex-col items-end gap-1.5">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => void refresh()}
-                  className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
-                >
-                  {t(lang, "Refresh", "Actualizar")}
-                </button>
-
-                {deal.status === "Open" && !isDev && (
-                  <button
-                    type="button"
-                    disabled={busyAction !== null || !identity.address}
-                    onClick={handleAcceptPublished}
-                    className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {busyAction === "accept"
-                      ? t(lang, "Signing...", "Firmando...")
-                      : !identity.address
-                        ? t(lang, "Connect wallet to sign", "Conectá wallet para firmar")
-                        : t(
-                            lang,
-                            `Sign published terms (v${deal.termsVersion})`,
-                            `Firmar lo publicado (v${deal.termsVersion})`
-                          )}
-                  </button>
-                )}
-
-                {isDev &&
-                  (deal.status === "Active" ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowPayButtonPanel((v) => !v)}
-                      className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
-                    >
-                      {t(lang, "Copy payment button", "Copiar botón de pago")}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled
-                      title={nonActivePaymentButtonReason(deal.status, lang)}
-                      className="cursor-not-allowed rounded-xl border border-border-low bg-cream/40 px-3.5 py-2.5 text-xs font-semibold text-muted opacity-60"
-                    >
-                      {t(lang, "Copy payment button", "Copiar botón de pago")}
-                    </button>
-                  ))}
-
-                {deal.status === "Active" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleCopyCheckout}
-                      className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
-                    >
-                      {copiedCheckout
-                        ? t(lang, "Link copied", "Link copiado")
-                        : t(lang, "Copy checkout link", "Copiar link checkout")}
-                    </button>
-                    <Link
-                      href={`/checkout?id=${deal.id}`}
-                      className="rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-                    >
-                      {t(lang, "Open customer checkout →", "Abrir checkout cliente →")}
-                    </Link>
-                  </>
-                )}
-              </div>
-              {isDev && deal.status !== "Active" && (
-                <p className="text-[11px] text-muted">
-                  {nonActivePaymentButtonReason(deal.status, lang)}
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {isDev && deal.status === "Active" && showPayButtonPanel && (
-          <PaymentButtonPanel dealId={deal.id} lang={lang} />
-        )}
-
-        {/* Publicado: condiciones vigentes + negociación privada (solo para las dos partes, punto 12) */}
-        {deal.status === "Open" && (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                  {t(
-                    lang,
-                    `Published terms (v${deal.termsVersion})`,
-                    `Condiciones publicadas (v${deal.termsVersion})`
-                  )}
-                </h2>
-                <span className="text-xs text-muted">
-                  {t(lang, "Anyone can sign as-is", "Cualquiera puede firmar tal cual")}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-border-low bg-cream/35 p-4 text-xs">
-                <div>
-                  <p className="text-muted">
-                    {t(lang, "Net split", "Reparto del neto")}
-                  </p>
-                  <p className="mt-0.5 font-semibold">
-                    {formatBpsPercent(deal.splitDevBps, lang)} dev /{" "}
-                    {formatBpsPercent(splitOpBps, lang)}{" "}
-                    {t(lang, "operator", "operador")}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted">
-                    {t(lang, "Goal per period", "Meta por período")}
-                  </p>
-                  <p className="mt-0.5 font-mono font-semibold">
-                    {formatUsdc(deal.threshold, { lang })} USDC
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted">
-                    {t(lang, "Required streak", "Racha requerida")}
-                  </p>
-                  <p className="mt-0.5 font-semibold">
-                    {deal.requiredStreak}{" "}
-                    {t(lang, "periods", "períodos")}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted">
-                    {t(lang, "Period / Inactivity", "Período / Sin ventas")}
-                  </p>
-                  <p className="mt-0.5 font-semibold">
-                    {formatDuration(deal.periodSecs, lang)} /{" "}
-                    {formatDuration(deal.inactivitySecs, lang)}
-                  </p>
-                </div>
-              </div>
-
-              <FormulaBreakdown formula={deal.priceFormula} lang={lang} />
-            </section>
-
-            {/* Sección privada de negociación: solo aparece si hay wallet conectada */}
-            <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
-              {!identity.address ? (
-                <div className="space-y-2">
-                  <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                    {t(lang, "Want to operate this project?", "¿Querés operar este proyecto?")}
-                  </h2>
-                  <p className="text-xs leading-relaxed text-muted">
-                    {t(
-                      lang,
-                      "Connecting your wallet is your login. Connect top-right to sign the published terms or propose custom terms privately to the dev.",
-                      "Conectar tu wallet es tu inicio de sesión. Conectala arriba a la derecha para firmar lo publicado o proponer otras condiciones en privado al dev."
-                    )}
-                  </p>
-                </div>
-              ) : isDev ? (
-                <div className="space-y-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                    {t(lang, "Your listing actions", "Acciones de tu publicación")}
-                  </h2>
-                  <p className="text-xs text-muted">
-                    {t(
-                      lang,
-                      "You published this project. You can edit terms or unpublish from My Listings, or review incoming offers in My Negotiations.",
-                      "Vos publicaste este proyecto. Podés editar o despublicar desde Mis publicaciones, o revisar ofertas recibidas en Mis negociaciones."
-                    )}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      href="/mis-publicaciones"
-                      className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-                    >
-                      {t(lang, "Manage in My Listings", "Editar en Mis publicaciones")}
-                    </Link>
-                    <Link
-                      href="/mis-negociaciones"
-                      className="rounded-xl border border-border-low bg-cream/60 px-4 py-2 text-xs font-semibold"
-                    >
-                      {t(
-                        lang,
-                        `My Negotiations (${devIncomingCount})`,
-                        `Mis negociaciones (${devIncomingCount})`
-                      )}
-                    </Link>
-                  </div>
-                </div>
-              ) : myOperatorNegotiation ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                      {t(
-                        lang,
-                        "Your private negotiation",
-                        "Tu negociación privada"
-                      )}
-                    </h2>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                        myOperatorNegotiation.lastOfferBy === "Dev"
-                          ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                          : "border-border-low bg-cream/60 text-muted"
-                      }`}
-                    >
-                      {myOperatorNegotiation.lastOfferBy === "Dev"
-                        ? t(lang, "Waiting for your response", "Espera tu respuesta")
-                        : t(lang, "Waiting for dev", "Esperando al dev")}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-border-low bg-cream/35 p-3 text-xs">
-                    <div>
-                      <p className="text-muted">
-                        {t(lang, "Proposed split", "Reparto ofertado")}
-                      </p>
-                      <p className="font-semibold">
-                        {formatBpsPercent(myOperatorNegotiation.splitDevBps, lang)}{" "}
-                        dev /{" "}
-                        {formatBpsPercent(
-                          10_000 - myOperatorNegotiation.splitDevBps,
-                          lang
-                        )}{" "}
-                        op.
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-muted">
-                        {t(lang, "Goal / period", "Meta / período")}
-                      </p>
-                      <p className="font-mono font-semibold">
-                        {formatUsdc(myOperatorNegotiation.threshold, { lang })}{" "}
-                        USDC
-                      </p>
-                    </div>
-                  </div>
-
-                  <FormulaBreakdown
-                    formula={myOperatorNegotiation.priceFormula}
-                    lang={lang}
-                  />
-
-                  <div className="flex flex-wrap gap-2">
-                    {myOperatorNegotiation.lastOfferBy === "Dev" && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={busyAction !== null}
-                          onClick={handleAcceptNeg}
-                          className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                        >
-                          {busyAction === "accept_neg"
-                            ? t(lang, "Accepting...", "Aceptando...")
-                            : t(lang, "Accept dev counter-offer", "Aceptar contraoferta")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNegFormState(
-                              termsFormFromNegotiableTerms(
-                                myOperatorNegotiation
-                              )
-                            );
-                            setShowNegForm((v) => !v);
-                          }}
-                          className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-3.5 py-2 text-xs font-semibold"
-                        >
-                          {t(lang, "Counter-offer", "Contraofertar")}
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busyAction !== null}
-                      onClick={handleCloseNeg}
-                      className="cursor-pointer rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2 text-xs font-semibold text-destructive"
-                    >
-                      {t(lang, "Close negotiation", "Cerrar negociación")}
-                    </button>
-                  </div>
-
-                  {showNegForm && negFormState && (
-                    <div className="space-y-4 rounded-xl border border-border bg-background/70 p-4">
-                      <NegotiableTermsFormFields
-                        value={negFormState}
-                        onChange={setNegFormState}
-                        lang={lang}
-                        compact
-                      />
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowNegForm(false)}
-                          className="cursor-pointer rounded-xl border border-border-low px-3 py-1.5 text-xs font-semibold"
-                        >
-                          {t(lang, "Cancel", "Cancelar")}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyAction !== null}
-                          onClick={handleCounterNeg}
-                          className="cursor-pointer rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground"
-                        >
-                          {t(lang, "Send counter-offer", "Enviar contraoferta")}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                      {t(
-                        lang,
-                        "Propose different terms (private)",
-                        "Proponer otras condiciones (privado)"
-                      )}
-                    </h2>
-                    <p className="text-xs text-muted">
-                      {t(
-                        lang,
-                        "Open a private terms-only negotiation with the dev. Doesn't affect the public listing.",
-                        "Abrí una negociación privada de condiciones con el dev. No cambia la publicación."
-                      )}
-                    </p>
-                  </div>
-
-                  {!showNegForm ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNegFormState(termsFormFromNegotiableTerms(deal));
-                        setShowNegForm(true);
-                      }}
-                      className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-4 py-2.5 text-xs font-semibold transition hover:bg-cream"
-                    >
-                      {t(lang, "Open private negotiation", "Abrir negociación privada")}
-                    </button>
-                  ) : (
-                    negFormState && (
-                      <div className="space-y-4 rounded-xl border border-border bg-background/70 p-4">
-                        <NegotiableTermsFormFields
-                          value={negFormState}
-                          onChange={setNegFormState}
-                          lang={lang}
-                          compact
-                        />
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setShowNegForm(false)}
-                            className="cursor-pointer rounded-xl border border-border-low px-3 py-2 text-xs font-semibold"
-                          >
-                            {t(lang, "Cancel", "Cancelar")}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyAction !== null}
-                            onClick={handleOpenNegotiation}
-                            className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                          >
-                            {busyAction === "open_neg"
-                              ? t(lang, "Sending offer...", "Enviando oferta...")
-                              : t(lang, "Send offer", "Enviar oferta")}
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  )}
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {/* Métricas de acuerdo en marcha o finalizado */}
-        {deal.status !== "Open" && (
-          <>
-            <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div className="rounded-2xl border border-border-low bg-card p-4">
-                <p className="text-xs text-muted">
-                  {t(lang, "Total billed", "Total facturado (cobros)")}
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-                  {formatUsdc(deal.totalPaid, { lang })}{" "}
-                  <span className="text-xs font-normal text-muted">USDC</span>
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border-low bg-card p-4">
-                <p className="text-xs text-muted">
-                  {t(lang, "Dev received", "Dev cobrado (total)")}
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  {formatUsdc(deal.totalDev, { lang })}{" "}
-                  <span className="text-xs font-normal text-muted">USDC</span>
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border-low bg-card p-4">
-                <p className="text-xs text-muted">
-                  {t(lang, "Operator received", "Operador cobrado (total)")}
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-600 dark:text-sky-400">
-                  {formatUsdc(deal.totalOperator, { lang })}{" "}
-                  <span className="text-xs font-normal text-muted">USDC</span>
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border-low bg-card p-4">
-                <p className="text-xs text-muted">
-                  {t(lang, "Platform", "Plataforma")} (
-                  {formatBpsPercent(deal.platformFeeBps, lang)})
-                </p>
-                <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
-                  {formatUsdc(deal.totalPlatform, { lang })}{" "}
-                  <span className="text-xs font-normal text-muted">USDC</span>
-                </p>
-              </div>
-            </section>
-
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className="space-y-5 rounded-2xl border border-border-low bg-card p-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                    {t(lang, "Streak & periods", "Racha y períodos")}
-                  </h2>
-                  <span className="font-mono text-xs font-semibold">
-                    {projected.streak} / {deal.requiredStreak}{" "}
-                    {t(lang, "completed", "cumplidos")}
-                  </span>
-                </div>
-
-                <div className="flex gap-2">
-                  {Array.from({ length: deal.requiredStreak }).map((_, idx) => {
-                    const filled = idx < projected.streak;
-                    return (
-                      <div
-                        key={idx}
-                        className={`h-2.5 flex-1 rounded-full transition ${
-                          filled ? "bg-emerald-500" : "bg-cream"
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-
-                {deal.status === "Active" ? (
-                  <div className="space-y-3 rounded-xl border border-border-low bg-cream/35 p-4 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">
-                        {t(lang, "Current period", "Período en curso")} (#
-                        {projected.currentPeriodIndex + 1})
-                      </span>
-                      <span className="font-mono text-muted">
-                        {t(lang, "Closes in", "Cierra en")}{" "}
-                        {formatDuration(projected.secondsLeftInPeriod, lang)}
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-background">
-                      <div
-                        className="h-full bg-primary transition-all"
-                        style={{ width: `${currentPeriodPct}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between font-mono">
                       <span>
-                        {t(lang, "Collected:", "Recaudado:")}{" "}
-                        {formatUsdc(projected.currentPeriodRevenue, { lang })}{" "}
-                        USDC
+                        {t(lang, "Verify on Solana", "Verificar en Solana")}
                       </span>
-                      <span className="text-muted">
-                        {t(lang, "Goal:", "Meta:")}{" "}
-                        {formatUsdc(deal.threshold, { lang })} USDC
-                      </span>
-                    </div>
+                      <ExternalLink
+                        size={13}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    </a>
                   </div>
-                ) : (
-                  <p className="text-xs text-muted">
-                    {deal.status === "Bought" &&
-                      t(
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Columna derecha: panel fijo con la acción que corresponde a tu rol */}
+          <aside className="space-y-4 lg:sticky lg:top-24">
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {deal.status === "Open"
+                    ? isDev
+                      ? t(lang, "Your listing", "Tu publicación")
+                      : t(lang, "Operate this project", "Operar este proyecto")
+                    : deal.status === "Active"
+                      ? t(lang, "Deal actions", "Acciones del acuerdo")
+                      : t(lang, "Deal closed", "Acuerdo cerrado")}
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                <SigningStatusBanner phase={signing.phase} lang={lang} />
+
+                {/* Estado Abierto */}
+                {deal.status === "Open" && !identity.address && (
+                  <div className="space-y-3">
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {t(
                         lang,
-                        "Deal closed after operator buyout.",
-                        "El acuerdo se cerró tras la compra del operador."
+                        "Connecting your wallet is your login. Connect top-right to sign the published terms or propose custom terms privately to the dev.",
+                        "Conectar tu wallet es tu inicio de sesión. Conectala arriba a la derecha para firmar lo publicado o proponer otras condiciones en privado al dev."
                       )}
-                    {deal.status === "Reverted" &&
-                      t(
-                        lang,
-                        "Deal closed after reverting to the dev.",
-                        "El acuerdo se cerró tras la reversión al dev."
-                      )}
-                  </p>
+                    </p>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      disabled
+                      className="w-full"
+                    >
+                      {t(lang, "Connect wallet to sign", "Conectá wallet para firmar")}
+                    </Button>
+                  </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-xl border border-border-low p-3">
-                    <p className="text-muted">
-                      {t(lang, "Buyout unlocked", "Compra habilitada")}
+                {deal.status === "Open" && identity.address && isDev && (
+                  <div className="space-y-4">
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {t(
+                        lang,
+                        "You published this project. Edit terms or unpublish from My Listings, or review incoming offers in My Negotiations.",
+                        "Vos publicaste este proyecto. Podés editar o despublicar desde Mis publicaciones, o revisar ofertas recibidas en Mis negociaciones."
+                      )}
                     </p>
-                    <p className="mt-1 font-semibold">
-                      {projected.buyoutUnlocked
-                        ? t(lang, "Yes (unlocked)", "Sí (desbloqueada)")
-                        : t(
+                    <div className="flex flex-col gap-2">
+                      <Link
+                        href="/mis-publicaciones"
+                        className={`${buttonVariants({
+                          variant: "primary",
+                          size: "md",
+                        })} w-full`}
+                      >
+                        {t(
+                          lang,
+                          "Manage in My Listings",
+                          "Editar en Mis publicaciones"
+                        )}
+                      </Link>
+                      <Link
+                        href="/mis-negociaciones"
+                        className={`${buttonVariants({
+                          variant: "secondary",
+                          size: "md",
+                        })} w-full`}
+                      >
+                        {t(
+                          lang,
+                          `My Negotiations (${devIncomingCount})`,
+                          `Mis negociaciones (${devIncomingCount})`
+                        )}
+                      </Link>
+                    </div>
+                    <div className="space-y-1.5 border-t border-border pt-3">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled
+                        title={nonActivePaymentButtonReason(deal.status, lang)}
+                        className="w-full"
+                      >
+                        {t(lang, "Copy payment button", "Copiar botón de pago")}
+                      </Button>
+                      <p className="text-xs text-muted-foreground">
+                        {nonActivePaymentButtonReason(deal.status, lang)}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {deal.status === "Open" &&
+                  identity.address &&
+                  !isDev &&
+                  myOperatorNegotiation && (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          {t(
                             lang,
-                            `No (${Math.max(0, deal.requiredStreak - projected.streak)} left)`,
-                            `No (faltan ${Math.max(0, deal.requiredStreak - projected.streak)} períodos)`
+                            "Your private negotiation",
+                            "Tu negociación privada"
                           )}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border-low p-3">
-                    <p className="text-muted">
-                      {t(lang, "Monthly rev (streak)", "Ingreso mensual (racha)")}
-                    </p>
-                    <p className="mt-1 font-mono font-semibold">
-                      {projected.monthlyRevenue !== null
-                        ? `${formatUsdc(projected.monthlyRevenue, { lang })} USDC`
-                        : t(lang, "Set on streak", "Se fija al completar racha")}
-                    </p>
-                  </div>
-                </div>
-              </section>
+                        </p>
+                        <StatusChip
+                          tone={
+                            myOperatorNegotiation.lastOfferBy === "Dev"
+                              ? "waiting"
+                              : "reverted"
+                          }
+                          label={
+                            myOperatorNegotiation.lastOfferBy === "Dev"
+                              ? t(
+                                  lang,
+                                  "Waiting for your response",
+                                  "Espera tu respuesta"
+                                )
+                              : t(lang, "Waiting for dev", "Esperando al dev")
+                          }
+                        />
+                      </div>
 
-              <section className="space-y-4">
-                {/* Buyout card */}
-                <div className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                      {t(lang, "Buyout option (Operator)", "Opción de compra (Operador)")}
-                    </h2>
-                    {deal.status === "Bought" && (
-                      <span className="text-xs font-semibold text-purple-600 dark:text-purple-300">
-                        {t(lang, "Bought", "Comprado")}
-                      </span>
-                    )}
-                  </div>
+                      <InsetSurface className="space-y-3">
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <p className="text-muted-foreground">
+                              {t(lang, "Proposed split", "Reparto ofertado")}
+                            </p>
+                            <p className="mt-0.5 font-semibold tabular-nums text-foreground">
+                              {formatBpsPercent(
+                                myOperatorNegotiation.splitDevBps,
+                                lang
+                              )}{" "}
+                              dev /{" "}
+                              {formatBpsPercent(
+                                10_000 - myOperatorNegotiation.splitDevBps,
+                                lang
+                              )}{" "}
+                              op.
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-muted-foreground">
+                              {t(lang, "Goal / period", "Meta / período")}
+                            </p>
+                            <p className="mt-0.5 font-semibold tabular-nums text-foreground">
+                              {formatUsdc(myOperatorNegotiation.threshold, {
+                                lang,
+                              })}{" "}
+                              USDC
+                            </p>
+                          </div>
+                        </div>
+                        <FormulaBreakdown
+                          formula={myOperatorNegotiation.priceFormula}
+                          lang={lang}
+                        />
+                      </InsetSurface>
 
-                  <FormulaBreakdown formula={deal.priceFormula} lang={lang} />
-
-                  {deal.status === "Bought" && deal.boughtPrice !== null && (
-                    <div className="space-y-1 rounded-xl border border-purple-500/30 bg-purple-500/10 p-3 text-xs">
-                      <p className="font-semibold text-purple-700 dark:text-purple-300">
-                        {t(
-                          lang,
-                          `Buyout executed for ${formatUsdc(deal.boughtPrice, { lang })} USDC`,
-                          `Compra ejecutada por ${formatUsdc(deal.boughtPrice, { lang })} USDC`
+                      <div className="flex flex-col gap-2">
+                        {myOperatorNegotiation.lastOfferBy === "Dev" && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="md"
+                              loading={busyAction === "accept_neg"}
+                              loadingText={
+                                signingPhaseLabel(signing.phase, lang) ||
+                                t(lang, "Accepting…", "Aceptando…")
+                              }
+                              disabled={isBusy}
+                              onClick={handleAcceptNeg}
+                              className="w-full"
+                            >
+                              {t(
+                                lang,
+                                "Accept dev counter-offer",
+                                "Aceptar contraoferta"
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="md"
+                              disabled={isBusy}
+                              onClick={() => {
+                                setNegFormState(
+                                  termsFormFromNegotiableTerms(
+                                    myOperatorNegotiation
+                                  )
+                                );
+                                setShowNegForm((v) => !v);
+                              }}
+                              className="w-full"
+                            >
+                              {t(lang, "Counter-offer", "Contraofertar")}
+                            </Button>
+                          </>
                         )}
-                      </p>
-                      <p className="text-muted">
-                        {t(
-                          lang,
-                          "The operator now owns the product and Novate's intervention ended.",
-                          "El operador es dueño del producto y terminó la intervención de Novate."
-                        )}
-                      </p>
+                        <Button
+                          type="button"
+                          variant="outline-destructive"
+                          size="md"
+                          loading={busyAction === "close_neg"}
+                          loadingText={
+                            signingPhaseLabel(signing.phase, lang) ||
+                            t(lang, "Closing…", "Cerrando…")
+                          }
+                          disabled={isBusy}
+                          onClick={handleCloseNeg}
+                          className="w-full"
+                        >
+                          {t(lang, "Close negotiation", "Cerrar negociación")}
+                        </Button>
+                      </div>
+
+                      {showNegForm && negFormState && (
+                        <InsetSurface className="space-y-4">
+                          <NegotiableTermsFormFields
+                            value={negFormState}
+                            onChange={setNegFormState}
+                            lang={lang}
+                            compact
+                          />
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={isBusy}
+                              onClick={() => setShowNegForm(false)}
+                            >
+                              {t(lang, "Cancel", "Cancelar")}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              loading={busyAction === "counter_neg"}
+                              loadingText={
+                                signingPhaseLabel(signing.phase, lang) ||
+                                t(lang, "Sending…", "Enviando…")
+                              }
+                              disabled={isBusy}
+                              onClick={handleCounterNeg}
+                            >
+                              {t(lang, "Send counter-offer", "Enviar contraoferta")}
+                            </Button>
+                          </div>
+                        </InsetSurface>
+                      )}
+
+                      <div className="border-t border-border pt-3">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          loading={busyAction === "accept"}
+                          loadingText={
+                            signingPhaseLabel(signing.phase, lang) ||
+                            t(lang, "Signing…", "Firmando…")
+                          }
+                          disabled={isBusy}
+                          onClick={handleAcceptPublished}
+                          className="w-full"
+                        >
+                          {t(
+                            lang,
+                            `Or sign published terms (v${deal.termsVersion})`,
+                            `O firmar lo publicado (v${deal.termsVersion})`
+                          )}
+                        </Button>
+                      </div>
                     </div>
                   )}
 
-                  {deal.status === "Active" && (
-                    <>
+                {deal.status === "Open" &&
+                  identity.address &&
+                  !isDev &&
+                  !myOperatorNegotiation && (
+                    <div className="space-y-4">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="lg"
+                        loading={busyAction === "accept"}
+                        loadingText={
+                          signingPhaseLabel(signing.phase, lang) ||
+                          t(lang, "Signing…", "Firmando…")
+                        }
+                        disabled={isBusy}
+                        onClick={handleAcceptPublished}
+                        className="w-full"
+                      >
+                        {t(
+                          lang,
+                          `Sign published terms (v${deal.termsVersion})`,
+                          `Firmar lo publicado (v${deal.termsVersion})`
+                        )}
+                      </Button>
+
+                      <div className="space-y-3 border-t border-border pt-4">
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold text-foreground">
+                            {t(
+                              lang,
+                              "Propose different terms (private)",
+                              "Proponer otras condiciones (privado)"
+                            )}
+                          </p>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {t(
+                              lang,
+                              "Open a private terms-only negotiation with the dev. Doesn't affect the public listing.",
+                              "Abrí una negociación privada de condiciones con el dev. No cambia la publicación."
+                            )}
+                          </p>
+                        </div>
+
+                        {!showNegForm ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="md"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setNegFormState(termsFormFromNegotiableTerms(deal));
+                              setShowNegForm(true);
+                            }}
+                            className="w-full"
+                          >
+                            {t(
+                              lang,
+                              "Open private negotiation",
+                              "Abrir negociación privada"
+                            )}
+                          </Button>
+                        ) : (
+                          negFormState && (
+                            <InsetSurface className="space-y-4">
+                              <NegotiableTermsFormFields
+                                value={negFormState}
+                                onChange={setNegFormState}
+                                lang={lang}
+                                compact
+                              />
+                              <div className="flex flex-wrap justify-end gap-2">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={isBusy}
+                                  onClick={() => setShowNegForm(false)}
+                                >
+                                  {t(lang, "Cancel", "Cancelar")}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  loading={busyAction === "open_neg"}
+                                  loadingText={
+                                    signingPhaseLabel(signing.phase, lang) ||
+                                    t(lang, "Sending…", "Enviando…")
+                                  }
+                                  disabled={isBusy}
+                                  onClick={handleOpenNegotiation}
+                                >
+                                  {t(lang, "Send offer", "Enviar oferta")}
+                                </Button>
+                              </div>
+                            </InsetSurface>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                {/* Estado Activo */}
+                {deal.status === "Active" && (
+                  <div className="space-y-5">
+                    <div className="space-y-2">
+                      <Link
+                        href={`/checkout?id=${deal.id}`}
+                        className={`${buttonVariants({
+                          variant: "primary",
+                          size: "lg",
+                        })} w-full`}
+                      >
+                        <span>
+                          {t(
+                            lang,
+                            "Open customer checkout",
+                            "Abrir checkout cliente"
+                          )}
+                        </span>
+                        <ArrowRight
+                          size={16}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                      </Link>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="md"
+                        onClick={handleCopyCheckout}
+                        className="w-full"
+                      >
+                        {copiedCheckout ? (
+                          <Check size={15} strokeWidth={2} aria-hidden="true" />
+                        ) : (
+                          <Copy size={15} strokeWidth={2} aria-hidden="true" />
+                        )}
+                        <span>
+                          {copiedCheckout
+                            ? t(lang, "Link copied", "Link copiado")
+                            : t(lang, "Copy checkout link", "Copiar link checkout")}
+                        </span>
+                      </Button>
+
+                      {isDev && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="md"
+                          onClick={() => setShowPayButtonPanel((v) => !v)}
+                          className="w-full"
+                        >
+                          {t(lang, "Copy payment button", "Copiar botón de pago")}
+                        </Button>
+                      )}
+                    </div>
+
+                    {/* Compra (Operador) */}
+                    <div className="space-y-3 border-t border-border pt-4">
+                      <p className="text-sm font-semibold text-foreground">
+                        {t(
+                          lang,
+                          "Buyout option (Operator)",
+                          "Opción de compra (Operador)"
+                        )}
+                      </p>
+
                       {buyoutCalc.ok ? (
-                        <div className="space-y-1.5 rounded-xl border border-border-low bg-cream/40 p-4 text-xs">
-                          <div className="flex justify-between">
-                            <span className="text-muted">
+                        <InsetSurface className="space-y-1.5 text-xs">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-muted-foreground">
                               {t(lang, "Agreed price", "Precio pactado")}
                             </span>
-                            <span className="font-mono text-sm tabular-nums">
-                              {formatUsdc(buyoutCalc.breakdown.totalPrice, { lang })}{" "}
+                            <span className="tabular-nums text-foreground">
+                              {formatUsdc(buyoutCalc.breakdown.totalPrice, {
+                                lang,
+                              })}{" "}
                               USDC
                             </span>
                           </div>
                           {buyoutCalc.breakdown.paid > 0n && (
-                            <div className="flex justify-between">
-                              <span className="text-muted">
+                            <div className="flex justify-between gap-2">
+                              <span className="text-muted-foreground">
                                 {t(lang, "Already paid", "Ya pagado")}
                               </span>
-                              <span className="font-mono text-sm tabular-nums">
+                              <span className="tabular-nums text-foreground">
                                 {formatUsdc(buyoutCalc.breakdown.paid, { lang })}{" "}
                                 USDC
                               </span>
                             </div>
                           )}
-                          <div className="flex justify-between">
-                            <span className="text-muted">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-muted-foreground">
                               {t(lang, "Remaining", "Falta pagar")}
                             </span>
-                            <span className="font-mono text-sm font-bold tabular-nums">
+                            <span className="text-sm font-bold tabular-nums text-foreground">
                               {formatUsdc(buyoutCalc.breakdown.price, { lang })}{" "}
                               USDC
                             </span>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-muted">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-muted-foreground">
                               {t(lang, "Novate fee", "Comisión Novate")} (
                               {formatBpsPercent(deal.platformFeeBps, lang)})
                             </span>
-                            <span className="font-mono tabular-nums">
-                              {formatUsdc(buyoutCalc.breakdown.fee, { lang })} USDC
-                            </span>
-                          </div>
-                          <div className="flex justify-between border-t border-border-low pt-1.5">
-                            <span className="font-medium">
-                              {t(lang, "Dev receives", "Recibe el Dev")}
-                            </span>
-                            <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-                              {formatUsdc(buyoutCalc.breakdown.devReceives, { lang })}{" "}
+                            <span className="tabular-nums text-muted-foreground">
+                              {formatUsdc(buyoutCalc.breakdown.fee, { lang })}{" "}
                               USDC
                             </span>
                           </div>
-                        </div>
+                          <div className="flex justify-between gap-2 border-t border-border pt-1.5">
+                            <span className="font-medium text-foreground">
+                              {t(lang, "Dev receives", "Recibe el Dev")}
+                            </span>
+                            <span className="font-semibold tabular-nums text-accent-ink">
+                              {formatUsdc(buyoutCalc.breakdown.devReceives, {
+                                lang,
+                              })}{" "}
+                              USDC
+                            </span>
+                          </div>
+                        </InsetSurface>
                       ) : (
-                        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+                        <p className="rounded-xl border border-status-waiting-border bg-status-waiting-bg px-3.5 py-2.5 text-xs font-medium text-status-waiting-fg">
                           {buyoutCalc.error}
                         </p>
                       )}
 
                       {!isOperator && deal.operator && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-low bg-cream/30 px-3.5 py-2 text-xs text-muted">
+                        <InsetSurface className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                           <span>
                             {t(
                               lang,
@@ -1043,56 +1403,68 @@ function DealPanelPageContent() {
                               onClick={() =>
                                 identity.setDemoWalletId(DEMO_WALLETS[1].id)
                               }
-                              className="cursor-pointer font-semibold text-foreground underline underline-offset-2"
+                              className="cursor-pointer font-semibold text-foreground underline"
                             >
-                              {t(lang, "Switch to Operator", "Cambiar a rol Operador")}
+                              {t(
+                                lang,
+                                "Switch to Operator",
+                                "Cambiar a rol Operador"
+                              )}
                             </button>
                           )}
-                        </div>
+                        </InsetSurface>
                       )}
 
-                      <button
+                      <Button
                         type="button"
+                        variant={isOperator ? "primary" : "secondary"}
+                        size="md"
+                        loading={busyAction === "buyout"}
+                        loadingText={
+                          signingPhaseLabel(signing.phase, lang) ||
+                          t(lang, "Executing buyout…", "Ejecutando compra…")
+                        }
                         disabled={
                           !projected.buyoutUnlocked ||
                           !isOperator ||
                           !buyoutCalc.ok ||
-                          busyAction !== null
+                          isBusy
                         }
                         onClick={handleBuyout}
-                        className="w-full cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-45"
+                        className="w-full"
                       >
-                        {busyAction === "buyout"
-                          ? t(lang, "Executing buyout...", "Ejecutando compra...")
-                          : buyoutCalc.ok
-                            ? t(
-                                lang,
-                                `Buy project for ${formatUsdc(buyoutCalc.breakdown.price, { lang })} USDC`,
-                                `Comprar producto por ${formatUsdc(buyoutCalc.breakdown.price, { lang })} USDC`
-                              )
-                            : t(lang, "Buyout not available", "Compra no disponible")}
-                      </button>
-                    </>
-                  )}
-                </div>
+                        {buyoutCalc.ok
+                          ? t(
+                              lang,
+                              `Buy project for ${formatUsdc(buyoutCalc.breakdown.price, { lang })} USDC`,
+                              `Comprar producto por ${formatUsdc(buyoutCalc.breakdown.price, { lang })} USDC`
+                            )
+                          : t(
+                              lang,
+                              "Buyout not available",
+                              "Compra no disponible"
+                            )}
+                      </Button>
+                    </div>
 
-                {/* Revert card */}
-                <div className="space-y-3 rounded-2xl border border-border-low bg-card p-6">
-                  <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-                    {t(lang, "Inactivity revert", "Reversión por falta de ventas")}
-                  </h2>
-                  <p className="text-xs text-muted">
-                    {t(lang, "Max inactivity:", "Plazo máximo sin ventas:")}{" "}
-                    <span className="font-semibold text-foreground">
-                      {formatDuration(deal.inactivitySecs, lang)}
-                    </span>
-                  </p>
+                    {/* Reversión por falta de ventas */}
+                    <div className="space-y-3 border-t border-border pt-4">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          {t(
+                            lang,
+                            "Inactivity revert",
+                            "Reversión por falta de ventas"
+                          )}
+                        </p>
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          {formatDuration(deal.inactivitySecs, lang)}
+                        </span>
+                      </div>
 
-                  {deal.status === "Active" && (
-                    <>
-                      <div className="rounded-xl border border-border-low bg-cream/35 px-3.5 py-2.5 text-xs">
+                      <InsetSurface className="text-xs">
                         {projected.canRevert ? (
-                          <span className="font-semibold text-rose-600 dark:text-rose-400">
+                          <span className="font-semibold text-status-danger-fg">
                             {t(
                               lang,
                               "Timeout reached: deal can be reverted to the dev.",
@@ -1100,133 +1472,109 @@ function DealPanelPageContent() {
                             )}
                           </span>
                         ) : (
-                          <span>
+                          <span className="text-muted-foreground">
                             {t(lang, "Time until revert:", "Tiempo restante:")}{" "}
-                            <strong className="font-mono">
-                              {formatDuration(projected.secondsUntilRevert, lang)}
+                            <strong className="tabular-nums text-foreground">
+                              {formatDuration(
+                                projected.secondsUntilRevert,
+                                lang
+                              )}
                             </strong>
                           </span>
                         )}
-                      </div>
+                      </InsetSurface>
 
-                      <button
+                      <Button
                         type="button"
+                        variant="outline-destructive"
+                        size="md"
+                        loading={busyAction === "revert"}
+                        loadingText={
+                          signingPhaseLabel(signing.phase, lang) ||
+                          t(lang, "Reverting…", "Revirtiendo…")
+                        }
                         disabled={
-                          !projected.canRevert ||
-                          !identity.address ||
-                          busyAction !== null
+                          !projected.canRevert || !identity.address || isBusy
                         }
                         onClick={handleRevert}
-                        className="w-full cursor-pointer rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs font-semibold text-destructive transition hover:bg-destructive/20 disabled:pointer-events-none disabled:opacity-45"
+                        className="w-full"
                       >
-                        {busyAction === "revert"
-                          ? t(lang, "Reverting...", "Revirtiendo...")
-                          : t(lang, "Revert deal to dev", "Revertir acuerdo al dev")}
-                      </button>
-                    </>
-                  )}
-
-                  {deal.status === "Reverted" && (
-                    <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                      {t(
-                        lang,
-                        "Reverted: the operator lost the license and the product returned to the dev.",
-                        "El acuerdo fue revertido: el operador perdió la licencia y el producto volvió al dev."
-                      )}
-                    </p>
-                  )}
-                </div>
-              </section>
-            </div>
-          </>
-        )}
-
-        {/* Partes, reglas e historial */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="space-y-3 rounded-2xl border border-border-low bg-card p-6 text-xs">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-              {t(lang, "Accounts & terms", "Partes y reglas")}
-            </h2>
-            <div className="space-y-2">
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">Dev</span>
-                <span className="font-mono">{ellipsify(deal.dev, 8)}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">
-                  {t(lang, "Licensed operator", "Operador titular")}
-                </span>
-                <span className="font-mono">
-                  {deal.operator
-                    ? ellipsify(deal.operator, 8)
-                    : t(lang, "Unassigned", "Sin asignar")}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">Treasury</span>
-                <span className="font-mono">{ellipsify(deal.treasury, 8)}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-muted">USDC Mint</span>
-                <span className="font-mono">{ellipsify(deal.mint, 8)}</span>
-              </div>
-            </div>
-          </section>
-
-          <section className="space-y-3 rounded-2xl border border-border-low bg-card p-6">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-              {IS_MOCK_MODE
-                ? t(lang, "Event history", "Historial de eventos")
-                : t(lang, "On-chain verification", "Verificación on-chain")}
-            </h2>
-            {IS_MOCK_MODE ? (
-              <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                {[...deal.events].reverse().map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="space-y-1 rounded-xl border border-border-low bg-cream/30 p-3 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold uppercase">
-                        {ev.type}
-                      </span>
-                      <span className="font-mono text-[11px] text-muted">
-                        {ellipsify(ev.actor, 4)}
-                      </span>
+                        {t(lang, "Revert deal to dev", "Revertir acuerdo al dev")}
+                      </Button>
                     </div>
-                    {ev.amount !== undefined && (
-                      <p className="font-mono">
-                        {formatUsdc(ev.amount, { lang })} USDC
-                      </p>
-                    )}
-                    {ev.note && <p className="text-muted">{ev.note}</p>}
-                    <p className="font-mono text-[10px] text-muted">
-                      tx: {ev.signature}
-                    </p>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-3 text-xs text-muted">
-                <p>
-                  {t(
-                    lang,
-                    "All totals and streak counters live on the deal PDA account on Solana.",
-                    "Los totales y la racha se leen directamente de la cuenta PDA del acuerdo en Solana."
-                  )}
-                </p>
-                <a
-                  href={getExplorerUrl(`/address/${deal.id}`)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-border-low bg-cream/60 px-3.5 py-2 font-semibold text-foreground transition hover:bg-cream"
-                >
-                  {t(lang, "Verify on Solana", "Verificar en Solana")} ↗
-                </a>
-              </div>
-            )}
-          </section>
+                )}
+
+                {/* Estados finales */}
+                {deal.status === "Bought" && (
+                  <div className="space-y-3">
+                    <InsetSurface className="border-status-bought-border bg-status-bought-bg text-sm text-status-bought-fg">
+                      <p className="font-semibold">
+                        {deal.boughtPrice !== null
+                          ? t(
+                              lang,
+                              `Buyout executed for ${formatUsdc(deal.boughtPrice, { lang })} USDC`,
+                              `Compra ejecutada por ${formatUsdc(deal.boughtPrice, { lang })} USDC`
+                            )
+                          : t(lang, "Deal bought", "Acuerdo comprado")}
+                      </p>
+                      <p className="mt-1 text-xs opacity-90">
+                        {t(
+                          lang,
+                          "The operator now owns the product and Novate's intervention ended.",
+                          "El operador es dueño del producto y terminó la intervención de Novate."
+                        )}
+                      </p>
+                    </InsetSurface>
+                    <Link
+                      href="/explorar"
+                      className={`${buttonVariants({
+                        variant: "secondary",
+                        size: "md",
+                      })} w-full`}
+                    >
+                      {t(lang, "Explore more projects", "Explorar más proyectos")}
+                    </Link>
+                  </div>
+                )}
+
+                {deal.status === "Reverted" && (
+                  <div className="space-y-3">
+                    <InsetSurface className="border-status-reverted-border bg-status-reverted-bg text-sm text-status-reverted-fg">
+                      <p className="font-semibold">
+                        {t(
+                          lang,
+                          "Reverted to dev",
+                          "Revertido al dev"
+                        )}
+                      </p>
+                      <p className="mt-1 text-xs opacity-90">
+                        {t(
+                          lang,
+                          "Reverted: the operator lost the license and the product returned to the dev.",
+                          "El acuerdo fue revertido: el operador perdió la licencia y el producto volvió al dev."
+                        )}
+                      </p>
+                    </InsetSurface>
+                    <Link
+                      href="/explorar"
+                      className={`${buttonVariants({
+                        variant: "secondary",
+                        size: "md",
+                      })} w-full`}
+                    >
+                      {t(lang, "Explore more projects", "Explorar más proyectos")}
+                    </Link>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </aside>
         </div>
+
+        {isDev && deal.status === "Active" && showPayButtonPanel && (
+          <PaymentButtonPanel dealId={deal.id} lang={lang} />
+        )}
       </div>
     </NovateShell>
   );
