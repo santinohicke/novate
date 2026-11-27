@@ -1,0 +1,31 @@
+use anchor_lang::prelude::*;
+
+#[error_code]
+pub enum NovateError {
+    #[msg("El acuerdo no está Abierto")]
+    DealNotOpen,
+    #[msg("El acuerdo no está Activo")]
+    DealNotActive,
+    #[msg("El nombre supera el máximo")]
+    NameTooLong,
+    #[msg("La URL supera el máximo")]
+    UrlTooLong,
+    #[msg("Reparto inválido: split_dev_bps debe ser <= 10000")]
+    InvalidSplit,
+    #[msg("La racha requerida debe ser al menos 1")]
+    InvalidStreak,
+    #[msg("La duración del período debe ser mayor a 0")]
+    InvalidPeriod,
+    #[msg("El plazo sin ventas debe ser mayor a 0")]
+    InvalidInactivity,
+    #[msg("Fórmula de precio inválida")]
+    InvalidPriceFormula,
+    #[msg("El monto debe ser mayor a 0")]
+    ZeroAmount,
+    #[msg("Desborde aritmético")]
+    MathOverflow,
+    #[msg("El token no coincide con el del acuerdo")]
+    WrongMint,
+    #[msg("La cuenta de destino no pertenece a la parte del acuerdo")]
+    WrongDestination,
+}

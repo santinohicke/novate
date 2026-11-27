@@ -1,19 +1,33 @@
 use anchor_lang::prelude::*;
 
-declare_id!("11111111111111111111111111111111");
+pub mod constants;
+pub mod errors;
+pub mod instructions;
+pub mod math;
+pub mod state;
+
+use instructions::*;
+use state::CreateDealArgs;
+
+// Placeholder: `anchor keys sync` lo reemplaza por la clave de target/deploy/novate-keypair.json.
+declare_id!("EXYT94DUUNccQ3epvjUori6ih1ysKJW5EN86EdBsWYCR");
 
 #[program]
 pub mod novate {
     use super::*;
 
-    /// Instrucción de humo del andamiaje (T1). T2 la reemplaza por create_deal.
-    pub fn ping(_ctx: Context<Ping>) -> Result<()> {
-        msg!("novate: ping");
-        Ok(())
+    /// El dev publica un acuerdo `Abierto` con sus reglas (fijas desde acá).
+    pub fn create_deal(ctx: Context<CreateDeal>, deal_id: u64, args: CreateDealArgs) -> Result<()> {
+        instructions::create_deal::handle_create_deal(ctx, deal_id, args)
     }
-}
 
-#[derive(Accounts)]
-pub struct Ping<'info> {
-    pub signer: Signer<'info>,
+    /// El primer operador que acepta queda como titular y el acuerdo pasa a `Activo`.
+    pub fn accept_deal(ctx: Context<AcceptDeal>) -> Result<()> {
+        instructions::accept_deal::handle_accept_deal(ctx)
+    }
+
+    /// Cobro: divide `amount` entre plataforma, dev y operador en la misma transacción.
+    pub fn pay(ctx: Context<Pay>, amount: u64) -> Result<()> {
+        instructions::pay::handle_pay(ctx, amount)
+    }
 }
