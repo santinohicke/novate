@@ -1,6 +1,8 @@
 // Ciclo completo de Novate contra el cluster (devnet por defecto):
 //  A) crear -> aceptar -> 3 períodos con cobros que cumplen la meta -> comprar.
 //  B) crear -> aceptar -> pasa el plazo sin ventas -> cualquiera revierte.
+//  C) negociación: el dev publica y edita, el operador ofrece, el dev contraoferta,
+//     el operador acepta y entra un cobro con las condiciones negociadas.
 // Requiere `npm run setup` antes (USDC de prueba y wallets fondeadas).
 import type { Address } from "@solana/kit";
 // El cliente generado vive en web/ (paquete CommonJS para tsx): se importa entero.
@@ -8,8 +10,16 @@ import novate from "../web/app/generated/novate/index.ts";
 const {
   DealStatus,
   fetchDeal,
+  fetchMaybeNegotiation,
+  fetchNegotiation,
   findDealPda,
+  findNegotiationPda,
   getAcceptDealInstruction,
+  getAcceptNegotiationInstruction,
+  getCounterOfferInstruction,
+  getOpenNegotiationInstructionAsync,
+  getUpdateTermsInstruction,
+  Party,
   getBuyoutInstruction,
   getCreateDealInstructionAsync,
   getPayInstruction,
@@ -40,7 +50,7 @@ async function main() {
   const balances = async () =>
     Object.fromEntries(await Promise.all(Object.entries(tokens).map(async ([k, v]) => [k, await tokenBalance(v)]))) as Record<keyof typeof tokens, bigint>;
 
-  const createDeal = async (dealId: bigint, name: string, inactivitySecs: bigint) => {
+  const publish = async (dealId: bigint, name: string, inactivitySecs: bigint) => {
     const [deal] = await findDealPda({ dev: dev.address, dealId });
     const ix = await getCreateDealInstructionAsync({
       dev,
@@ -48,6 +58,9 @@ async function main() {
       dealId,
       name,
       url: "https://example.com",
+      description: `${name}: proyecto de demo de Novate.`,
+      category: 3,
+      imageUrl: "",
       splitDevBps: 5000,
       threshold: THRESHOLD,
       requiredStreak: 3,
@@ -55,10 +68,23 @@ async function main() {
       inactivitySecs,
       price: priceFormula("Fixed", { price: PRICE }),
     });
-    await send(dev, [ix], `dev crea "${name}" (${deal})`);
-    await send(operator, [getAcceptDealInstruction({ operator, deal })], "operador acepta");
+    await send(dev, [ix], `dev publica "${name}" (${deal})`);
     return deal;
   };
+  const createDeal = async (dealId: bigint, name: string, inactivitySecs: bigint) => {
+    const deal = await publish(dealId, name, inactivitySecs);
+    const version = (await fetchDeal(rpc, deal)).data.termsVersion;
+    await send(operator, [getAcceptDealInstruction({ operator, deal, expectedVersion: version })], `operador firma lo publicado (versión ${version})`);
+    return deal;
+  };
+  const terms = (splitDevBps: number, price: bigint) => ({
+    splitDevBps,
+    threshold: THRESHOLD,
+    requiredStreak: 3,
+    periodSecs: PERIOD_SECS,
+    inactivitySecs: PERIOD_SECS * 10n,
+    price: priceFormula("Fixed", { price }),
+  });
   const pay = (deal: Address, amount: bigint) =>
     send(
       payer,
@@ -115,6 +141,56 @@ async function main() {
   const b = (await fetchDeal(rpc, dealB)).data;
   console.log(`    estado: ${DealStatus[b.status]}`);
   if (b.status !== DealStatus.Reverted) throw new Error("el acuerdo B no quedó Revertido");
+
+  // ---------- C: publicación editable y negociación privada ----------
+  console.log("\nC) Publicación editable y negociación");
+  const dealC = await publish(base + 2n, "SaaS de facturas", PERIOD_SECS * 10n);
+  await send(
+    dev,
+    [
+      getUpdateTermsInstruction({
+        dev,
+        deal: dealC,
+        terms: terms(6000, 60n * USDC),
+        description: "SaaS de facturas: 120 clientes, MRR estable.",
+        category: 0,
+        imageUrl: null,
+      }),
+    ],
+    "dev edita la publicación (60/40, precio 60)",
+  );
+  console.log(`    versión publicada: ${(await fetchDeal(rpc, dealC)).data.termsVersion}`);
+  const [negC] = await findNegotiationPda({ deal: dealC, operator: operator.address });
+  await send(
+    operator,
+    [await getOpenNegotiationInstructionAsync({ operator, deal: dealC, negotiation: negC, terms: terms(4000, 40n * USDC) })],
+    "operador ofrece 40/60 y precio 40",
+  );
+  await send(
+    dev,
+    [getCounterOfferInstruction({ signer: dev, negotiation: negC, terms: terms(5000, 50n * USDC) })],
+    "dev contraoferta 50/50 y precio 50",
+  );
+  const n = (await fetchNegotiation(rpc, negC)).data;
+  console.log(
+    `    última oferta de: ${Party[n.lastOfferBy]}; la publicación sigue en ${(await fetchDeal(rpc, dealC)).data.splitDevBps / 100}% para el dev`,
+  );
+  await send(
+    operator,
+    [getAcceptNegotiationInstruction({ signer: operator, deal: dealC, negotiation: negC, operator: operator.address })],
+    "operador acepta la contraoferta",
+  );
+  const beforeC = await balances();
+  await pay(dealC, PAYMENT);
+  const afterC = await balances();
+  const c = (await fetchDeal(rpc, dealC)).data;
+  console.log(
+    `    plataforma +${fmtUsdc(afterC.treasury - beforeC.treasury)}, dev +${fmtUsdc(afterC.dev - beforeC.dev)}, operador +${fmtUsdc(afterC.operator - beforeC.operator)}`,
+  );
+  const negClosed = !(await fetchMaybeNegotiation(rpc, negC)).exists;
+  console.log(`    estado: ${DealStatus[c.status]}, reparto dev ${c.splitDevBps / 100}%, negociación cerrada: ${negClosed}`);
+  if (c.status !== DealStatus.Active || c.splitDevBps !== 5000 || c.operator !== operator.address || !negClosed)
+    throw new Error("el acuerdo C no quedó Activo con la contraoferta");
 
   console.log(`\nDemo completa. Hora del cluster: ${await clusterTime()}`);
 }
