@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::Mint;
 
-use crate::{constants::*, errors::NovateError, state::*};
+use crate::{constants::*, errors::NovateError, math::validate_tiers, state::*};
 
 #[derive(Accounts)]
 #[instruction(deal_id: u64)]
@@ -27,12 +27,7 @@ pub fn validate_price(price: &PriceFormula) -> Result<()> {
         PriceFormula::Multiple { multiplier } => {
             require!(*multiplier >= 1, NovateError::InvalidPriceFormula);
         }
-        PriceFormula::Tiered { tiers } => {
-            require!(
-                !tiers.is_empty() && tiers.len() <= MAX_TIERS,
-                NovateError::InvalidPriceFormula
-            );
-        }
+        PriceFormula::Tiered { tiers } => validate_tiers(tiers)?,
     }
     Ok(())
 }
@@ -68,6 +63,12 @@ pub fn handle_create_deal(ctx: Context<CreateDeal>, deal_id: u64, args: CreateDe
     deal.price = args.price;
     deal.accepted_at = 0;
     deal.last_payment_at = 0;
+    deal.current_period = 0;
+    deal.current_period_revenue = 0;
+    deal.streak = 0;
+    deal.streak_revenue = 0;
+    deal.buyout_unlocked = false;
+    deal.monthly_revenue = 0;
     deal.total_paid = 0;
     deal.total_platform = 0;
     deal.total_dev = 0;

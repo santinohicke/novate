@@ -28,4 +28,14 @@ pub enum NovateError {
     WrongMint,
     #[msg("La cuenta de destino no pertenece a la parte del acuerdo")]
     WrongDestination,
+    #[msg("Tramos desordenados, superpuestos o vacíos")]
+    InvalidTiers,
+    #[msg("Solo el operador titular puede comprar")]
+    NotOperator,
+    #[msg("La compra no está habilitada")]
+    BuyoutLocked,
+    #[msg("El ingreso mensual no cae en ningún tramo")]
+    NoMatchingTier,
+    #[msg("Todavía no pasó el plazo sin ventas")]
+    InactivityNotReached,
 }

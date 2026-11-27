@@ -54,6 +54,7 @@ impl<'info> Pay<'info> {
 pub fn handle_pay(ctx: Context<Pay>, amount: u64) -> Result<()> {
     require!(amount > 0, NovateError::ZeroAmount);
     let now = Clock::get()?.unix_timestamp;
+    ctx.accounts.deal.close_periods(now)?;
 
     let (fee, dev, operator) = split_payment(
         amount,
@@ -66,6 +67,10 @@ pub fn handle_pay(ctx: Context<Pay>, amount: u64) -> Result<()> {
 
     let deal = &mut ctx.accounts.deal;
     deal.last_payment_at = now;
+    deal.current_period_revenue = deal
+        .current_period_revenue
+        .checked_add(amount)
+        .ok_or(NovateError::MathOverflow)?;
     deal.total_paid = deal.total_paid.checked_add(amount).ok_or(NovateError::MathOverflow)?;
     deal.total_platform = deal.total_platform.checked_add(fee).ok_or(NovateError::MathOverflow)?;
     deal.total_dev = deal.total_dev.checked_add(dev).ok_or(NovateError::MathOverflow)?;

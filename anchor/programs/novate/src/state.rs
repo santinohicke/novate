@@ -1,6 +1,9 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::{MAX_NAME_LEN, MAX_TIERS, MAX_URL_LEN};
+use crate::{
+    constants::{MAX_NAME_LEN, MAX_TIERS, MAX_URL_LEN},
+    errors::NovateError,
+};
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
 pub enum DealStatus {
@@ -83,9 +86,67 @@ pub struct Deal {
     /// Último cobro; al aceptar se inicializa con `accepted_at`.
     pub last_payment_at: i64,
 
+    // Períodos y racha (P9). El período i va de accepted_at + i*period_secs a accepted_at + (i+1)*period_secs.
+    /// Índice del período en curso.
+    pub current_period: u64,
+    /// Facturado en el período en curso.
+    pub current_period_revenue: u64,
+    /// Períodos cumplidos seguidos.
+    pub streak: u16,
+    /// Suma de lo facturado en los períodos de la racha actual (hasta habilitar la compra).
+    pub streak_revenue: u64,
+    /// Compra habilitada: no se vuelve a bloquear.
+    pub buyout_unlocked: bool,
+    /// Promedio de la racha que habilitó la compra; lo usan las fórmulas de precio.
+    pub monthly_revenue: u64,
+
     // Totales para el panel (P14).
     pub total_paid: u64,
     pub total_platform: u64,
     pub total_dev: u64,
     pub total_operator: u64,
+}
+
+impl Deal {
+    /// Cierra perezosamente los períodos vencidos hasta `now` (P9): el primero con lo facturado
+    /// acumulado; si hubo más, están vacíos y cuentan como no cumplidos.
+    pub fn close_periods(&mut self, now: i64) -> Result<()> {
+        let elapsed = now
+            .checked_sub(self.accepted_at)
+            .ok_or(NovateError::MathOverflow)?
+            .max(0);
+        let target = (elapsed / self.period_secs) as u64;
+        if target <= self.current_period {
+            return Ok(());
+        }
+        self.close_one(self.current_period_revenue)?;
+        if target - self.current_period > 1 {
+            self.close_one(0)?;
+        }
+        self.current_period = target;
+        self.current_period_revenue = 0;
+        Ok(())
+    }
+
+    fn close_one(&mut self, revenue: u64) -> Result<()> {
+        // Un período sin cobros nunca cuenta como cumplido, aunque la meta sea 0.
+        let met = revenue > 0 && revenue >= self.threshold;
+        if !met {
+            self.streak = 0;
+            self.streak_revenue = 0;
+            return Ok(());
+        }
+        self.streak = self.streak.saturating_add(1);
+        if !self.buyout_unlocked {
+            self.streak_revenue = self
+                .streak_revenue
+                .checked_add(revenue)
+                .ok_or(NovateError::MathOverflow)?;
+            if self.streak >= self.required_streak {
+                self.buyout_unlocked = true;
+                self.monthly_revenue = self.streak_revenue / self.required_streak as u64;
+            }
+        }
+        Ok(())
+    }
 }

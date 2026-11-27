@@ -30,4 +30,14 @@ pub mod novate {
     pub fn pay(ctx: Context<Pay>, amount: u64) -> Result<()> {
         instructions::pay::handle_pay(ctx, amount)
     }
+
+    /// Solo el operador titular, con la compra habilitada: paga el precio al dev y el acuerdo queda `Comprado`.
+    pub fn buyout(ctx: Context<Buyout>) -> Result<()> {
+        instructions::buyout::handle_buyout(ctx)
+    }
+
+    /// Cualquiera, pasado el plazo sin ventas: el acuerdo queda `Revertido`.
+    pub fn revert(ctx: Context<Revert>) -> Result<()> {
+        instructions::revert::handle_revert(ctx)
+    }
 }

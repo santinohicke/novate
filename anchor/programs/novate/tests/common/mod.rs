@@ -1,5 +1,5 @@
 //! Helpers de los tests con LiteSVM. Cargan `target/deploy/novate.so`: correr `anchor build` antes.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::result_large_err)]
 
 use anchor_lang::{
     error::ERROR_CODE_OFFSET,
@@ -191,6 +191,52 @@ impl Env {
     pub fn pay(&mut self, deal: &Pubkey, amount: u64) -> TxResult {
         let accounts = self.pay_accounts(deal);
         self.pay_with(accounts, amount)
+    }
+
+    /// Compra firmada por `signer`, pagando desde `signer_token`.
+    pub fn buyout_by(&mut self, deal: &Pubkey, signer: &Keypair, signer_token: Pubkey) -> TxResult {
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::Buyout {
+                operator: signer.pubkey(),
+                deal: *deal,
+                mint: self.mint,
+                operator_token: signer_token,
+                treasury_token: self.treasury_token,
+                dev_token: self.dev_token,
+                token_program: spl_token::ID,
+            }
+            .to_account_metas(None),
+            data: novate::instruction::Buyout {}.data(),
+        };
+        self.send(ix, &[signer])
+    }
+
+    pub fn buyout(&mut self, deal: &Pubkey) -> TxResult {
+        let op = self.operator.insecure_clone();
+        let token = self.operator_token;
+        self.buyout_by(deal, &op, token)
+    }
+
+    pub fn revert(&mut self, deal: &Pubkey, caller: &Keypair) -> TxResult {
+        let ix = Instruction {
+            program_id: novate::ID,
+            accounts: novate::accounts::Revert {
+                caller: caller.pubkey(),
+                deal: *deal,
+            }
+            .to_account_metas(None),
+            data: novate::instruction::Revert {}.data(),
+        };
+        self.send(ix, &[caller])
+    }
+
+    /// Un período completo: cobra `amount` (si es > 0) al principio y avanza el reloj un período.
+    pub fn period_with(&mut self, deal: &Pubkey, amount: u64) {
+        if amount > 0 {
+            self.pay(deal, amount).expect("pay");
+        }
+        self.advance(PERIOD);
     }
 }
 
