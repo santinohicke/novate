@@ -23,3 +23,6 @@ scripts/.demo-state.json
 
 # Estado local de wrangler
 .wrangler/
+scripts/e2e/node_modules/
+scripts/e2e/flow.json
+scripts/e2e/*.png
