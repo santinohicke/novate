@@ -1,85 +1,180 @@
 # Novate
 
-**Acuerdos de revenue-share con opción de compra que se ejecutan solos, para micro-SaaS que cobran en USDC sobre Solana.**
+**English** · [Español](README.es.md)
 
-> Proyecto de la Dev3pack Global Hackathon 2026 · Equipo EdUCA (Buenos Aires, Argentina)
+**Self-executing revenue-share agreements with a buyout option, for micro-SaaS products that get paid in USDC on Solana.**
 
-## El problema
-Miles de side projects de desarrolladores están terminados, tienen dominio y algunos usuarios, y facturan entre $0 y $300 por mes. Mueren porque el dev no tiene tiempo para hacer marketing y ventas.
-Del otro lado hay gente de growth y ventas que podría hacerlos crecer, pero no tiene USD 10.000 para comprarlos ni confianza para operar un negocio ajeno sin contrato.
+> Built for the Dev3pack Global Hackathon 2026 · Team EdUCA (Buenos Aires, Argentina)
 
-## La solución
-Novate convierte el producto en un **acuerdo on-chain** entre el dev y un operador:
+- **Live demo:** https://novate.pages.dev (Solana **devnet**, test USDC: no real money)
+- **Program ID (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [view on Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
+- **Security review:** [SECURITY.md](SECURITY.md)
 
-1. El dev **publica** su producto (link, categoría, descripción y portada) con sus condiciones: porcentaje de reparto, meta mensual, plazo sin ventas y el precio de compra (fijo, por niveles de ingreso o un múltiplo del ingreso mensual). Mientras nadie lo tomó, puede **editar** la publicación o despublicarla.
-2. Un operador **firma lo publicado** (indicando la versión que vio) o abre una **negociación privada** con el dev: oferta contra oferta, solo condiciones, hasta que una parte acepta la última oferta de la otra. Al aceptar, recibe la **licencia de operación** on-chain y las reglas quedan fijas.
-3. Cada cobro del producto entra en USDC por el checkout de Novate, y el program **lo divide en el momento**: la parte del dev, la del operador y una comisión chica de la plataforma.
-4. Si el operador supera la meta durante 3 períodos seguidos, **se habilita la compra** al precio pactado. Desde ahí el operador ya se comprometió: **la parte del operador de cada cobro va al dev hasta completar el precio** (compra forzosa), o el operador paga el resto de una. Al completarse, el negocio es del operador y Novate sale del medio.
-5. Si pasa el plazo sin ninguna venta **antes** de habilitarse la compra, **la licencia vuelve sola al dev**.
-6. El dev y el operador siempre son wallets distintas.
+## The problem
+Thousands of developer side projects are finished, have a domain and a few users, and make between $0 and $300 a month. They die because the developer has no time for marketing and sales.
+On the other side there are growth and sales people who could grow them, but they don't have $10,000 to buy them, and they don't trust running someone else's business without a contract.
 
-Nadie tiene que confiar en nadie: las reglas son código público y verificable.
+## The solution
+Novate turns the product into an **on-chain agreement (a "deal")** between the developer and an operator:
 
-## Cómo funciona (técnico)
-- **Program** en Rust con Anchor: `create_deal`, `update_terms`, `close_deal`, `accept_deal` (con la versión vista), `open_negotiation`, `counter_offer`, `accept_negotiation`, `close_negotiation`, `pay`, `buyout` y `revert`.
-- **Negociación:** cuenta PDA `["negotiation", deal, operator]` con la última oferta y quién la hizo; solo la otra parte puede aceptar o contraofertar. Una negociación no cambia la publicación.
-- **Program** sin bóveda: cada cobro se transfiere directo (`transfer_checked`) a la plataforma, al dev y al operador. Aritmética entera con overflow chequeado; el resto de redondeo va al dev.
-- **Períodos** que se cierran solos en el siguiente cobro, compra o reversión (sin crons).
-- **Precio de compra** pactado al crear: fijo, por niveles (hasta 5 tramos `[min, max)`) o múltiplo del ingreso mensual (promedio de la racha que habilitó la compra). Se fija al habilitarse la compra.
-- **Compra forzosa:** con la compra habilitada no hay reversión, y la parte del operador de cada cobro paga el precio hasta completarlo.
-- **Front** en Next.js con `@solana/kit`, Wallet Standard y un cliente TypeScript generado con Codama desde el IDL. Secciones: Explorar (con buscador y filtros), Mis publicaciones, Mis negociaciones y Mis acuerdos; inglés y español.
-- **Portadas:** se suben a Cloudflare R2 (bucket privado) por una función de Pages (`/api/upload`) que exige la firma de la wallet, limita 5 subidas por hora por wallet y 20 por día por IP, acepta solo JPG/PNG/WebP de hasta 1 MB y tiene topes duros por debajo del plan gratuito (costo cero).
-- **Tests**: 63 tests en Rust con LiteSVM (cada criterio de aceptación del intent tiene el suyo, con viaje en el tiempo sobre el reloj del cluster).
-- Red: **devnet** con USDC de prueba. Program ID: `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv`.
+1. The **dev publishes** the product (link, category, description and cover image) with its terms: revenue split, monthly target, inactivity window and the buyout price (fixed, tiered by revenue, or a multiple of monthly revenue). While nobody has taken it, the dev can **edit** or **unpublish** it.
+2. An **operator accepts what was published** (stating the version they saw) or opens a **private negotiation**: offer and counter-offer, terms only, until one party accepts the other's last offer. On acceptance the operator holds the **operating license** on-chain and the terms are locked.
+3. Every sale of the product is paid in USDC through Novate's checkout, and the program **splits it instantly**: the dev's share, the operator's share and a small platform fee (3%).
+4. If the operator beats the target for the required number of consecutive periods, the **buyout unlocks** at the agreed price. From then on the operator is committed: **the operator's share of every payment goes to the dev until the price is paid** (forced buyout), or the operator pays the rest at once. When it completes, the business belongs to the operator and Novate steps out.
+5. If the inactivity window passes with no sales **before** the buyout unlocks, **the license goes back to the dev** (anyone can trigger the revert).
+6. The dev and the operator are always different wallets.
 
-## Probarlo
-Requisitos: Rust estable, Solana CLI 4.1.x, Anchor CLI 1.2.1, Node 22+ (en Windows, la toolchain de Solana corre en WSL).
+Nobody has to trust anybody: the rules are public, verifiable code.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Dev publishes deal<br/>create_deal] -->|edit while open| A2[update_terms<br/>version + 1]
+    A2 --> B
+    A --> B{Operator}
+    B -->|accepts published version| D[Deal Active<br/>accept_deal]
+    B -->|private negotiation| N[open_negotiation]
+    N <-->|counter_offer| N
+    N -->|accept_negotiation| D
+    A -->|unpublish| X[close_deal<br/>rent back to dev]
+    D --> P[Customer pays in USDC<br/>pay]
+    P -->|instant split| S[3% platform · dev · operator]
+    S --> P
+    P -->|target met N periods in a row| U[Buyout unlocked]
+    U -->|operator share pays the price| F[Bought<br/>forced buyout or buyout]
+    D -->|no sales within inactivity window,<br/>buyout not unlocked| R[Reverted<br/>revert: license back to dev]
+```
+
+- **Periods** close lazily on the next `pay`, `buyout` or `revert` call: no cron jobs, no off-chain keeper.
+- **Streak:** each period where revenue reaches the target adds one; a missed period resets it to 0. Once the streak reaches `required_streak`, the buyout unlocks and never locks again.
+- **Buyout price** is agreed before acceptance and fixed when the buyout unlocks: `Fixed`, `Tiered` (up to 5 `[min, max)` revenue brackets) or `Multiple` of monthly revenue (average of the periods in the streak that unlocked it).
+
+## Why Solana
+- **Payments are the product.** Each sale is split three ways in one transaction for a fraction of a cent, which works even for a $5 subscription. On a chain with dollar-level fees the model doesn't work.
+- **Native USDC** as an SPL token, with `transfer_checked` CPIs straight from the customer to each recipient.
+- **Fast finality**, so the checkout feels like a normal payment.
+- **Public, verifiable rules:** the agreement is a program anyone can read, not a promise from a platform. That is the whole point: a dev and an operator who don't know each other can work together without trusting each other.
+
+## Architecture
+
+### On-chain accounts
+| Account | PDA seeds | Holds |
+|---|---|---|
+| `Deal` | `["deal", dev, deal_id (u64 LE)]` | parties, terms (split, target, streak, period, inactivity window, price formula), publication (name, URL, category, description, image URL), `terms_version`, creation slot, status (`Open`, `Active`, `Bought`, `Reverted`), period and buyout progress |
+| `Negotiation` | `["negotiation", deal, operator]` | private offer between one operator and the dev: last offered terms, who made it, and the creation slot of the deal it belongs to |
+
+There is **no vault**: the program never holds tokens. Every payment moves directly from the customer's token account to the platform, the dev and the operator.
+
+### Program instructions
+| Instruction | Signer | What it does |
+|---|---|---|
+| `create_deal` | dev | Publishes a deal (`Open`) with its terms and publication data. |
+| `update_terms` | dev | Edits an `Open` deal; bumps `terms_version`. |
+| `close_deal` | dev | Unpublishes an `Open` deal and returns the rent to the dev. |
+| `accept_deal` | operator | Accepts the published terms; fails if `terms_version` changed since the operator saw it. Deal becomes `Active`. |
+| `open_negotiation` | operator | Opens a private negotiation with a first offer. |
+| `counter_offer` | dev or operator | Replaces the offer; only the party whose turn it is, and only while the deal is `Open` and is the same deal the negotiation was opened on. |
+| `accept_negotiation` | dev or operator | Accepts the other party's last offer; the deal takes those terms and becomes `Active`. |
+| `close_negotiation` | dev or operator | Closes a negotiation and returns the rent to the operator. |
+| `pay` | customer | Pays an `Active` deal in USDC; splits it (fee, dev, operator), closes elapsed periods and applies the forced buyout once unlocked. |
+| `buyout` | operator | Pays the rest of the buyout price at once; deal becomes `Bought`. |
+| `revert` | anyone | Returns the license to the dev after the inactivity window with no sales, if the buyout hasn't unlocked; deal becomes `Reverted`. |
+
+Invariants enforced by the program and covered by tests: `fee + dev + operator == amount` on every payment (rounding remainder goes to the dev), all arithmetic is integer and overflow-checked, destination token accounts are validated against the deal (owner and mint) on every instruction, `Bought` and `Reverted` are final, and terms never change after acceptance.
+
+### Front end
+Next.js **static export** (`output: "export"`) with `@solana/kit`, Wallet Standard and a TypeScript client generated by **Codama** from the Anchor IDL. Everything talks to Solana from the browser: there is no backend for business logic. Pages: Explore (search and filters), Publish, My Listings, My Negotiations, My Deals, deal dashboard, checkout and How it works, in English and Spanish. Connecting your wallet is your login.
+
+### Image uploads (Cloudflare Pages Functions + R2)
+Cover images are the only off-chain data. `POST /api/upload` (in `web/functions/`) requires a message signed by the wallet (Ed25519, valid for 5 minutes), accepts only real JPG/PNG/WebP files (checked by magic bytes) up to 1 MB, stores them in a **private** R2 bucket under random UUID names, and enforces limits in KV: 5 uploads per hour per wallet, 20 per day per IP, 10,000 per month and 1 GB in total. `GET /api/image/<id>` is the only way to read an image, with immutable caching. The deal stores only the image URL.
+
+## Security
+The program and the upload function were reviewed against the Solana security checklist (account validation, signers, PDAs, duplicate mutable accounts, overflow, account closing, token CPIs, state transitions, negotiation turns and versioning; signature expiry, replay, rate limits, file type and zero-cost caps). One blocking issue was found and fixed with a regression test: an old negotiation could be accepted on a deal re-created with the same `deal_id`. Details, threat model and known limits are in **[SECURITY.md](SECURITY.md)**.
+
+## Zero-cost design
+A team rule: nothing in this project can ever generate a bill.
+- Static front end on Cloudflare Pages (free plan).
+- R2 bucket is private (no public URL, no custom domain); images are served only through the function.
+- Hard caps in code well below the free tiers (10,000 uploads/month, 1 GB total), and KV failures **fail closed** (the upload is rejected instead of continuing).
+- The program runs on devnet with a test USDC mint we created.
+
+## Tests
+**65 tests** in Rust with **LiteSVM** (`anchor/programs/novate/tests/`), with time travel on the cluster clock to test periods, streaks, inactivity and buyouts. Every acceptance criterion of the intent has its own test, and every security fix in the program has a regression test.
 
 ```bash
-# Program: build y tests (63 tests con LiteSVM)
 cd anchor
-anchor build
-anchor test
+NO_DNA=1 anchor build
+NO_DNA=1 anchor test       # runs cargo test -p novate against target/deploy/novate.so
+cargo clippy -p novate
+```
 
-# Front
+## Deployments
+- **Program (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
+- **Front end:** https://novate.pages.dev (Cloudflare Pages)
+- **Test USDC mint (devnet):** `AEbEenCVABRoRwChVg4Sj2CFcApyCug4zti69Z8Gzz3`
+
+## Try it
+**In the browser:** open https://novate.pages.dev with a wallet such as Phantom set to **devnet**, browse Explore, publish a deal or open a negotiation from a second wallet. See [How it works](https://novate.pages.dev/como-funciona) on the site.
+
+**Locally.** Requirements: stable Rust, Solana CLI 4.1.x, Anchor CLI 1.2.1, Node 22+ (on Windows, the Solana toolchain runs in WSL).
+
+```bash
+# Program: build and tests
+cd anchor
+NO_DNA=1 anchor build
+NO_DNA=1 anchor test
+
+# Front end
 cd web
 npm install
-npm run codama:js   # genera el cliente TS desde anchor/target/idl/novate.json
-npm run dev         # http://localhost:3000 (variables en web/.env.example)
+npm run codama:js   # generates the TS client from anchor/target/idl/novate.json
+npm run dev         # http://localhost:3000 (variables in web/.env.example)
 
-# Demo de punta a punta (crear, aceptar, 3 períodos de cobros, comprar, revertir y negociar)
+# End-to-end demo (create, accept, 3 periods of payments, buyout, revert and negotiation)
 cd scripts
 npm install
-CLUSTER=localnet PERIOD_SECS=10 INACTIVITY_SECS=10 npx tsx setup.ts   # USDC de prueba y wallets
+CLUSTER=localnet PERIOD_SECS=10 INACTIVITY_SECS=10 npx tsx setup.ts   # test USDC and wallets
 CLUSTER=localnet PERIOD_SECS=10 INACTIVITY_SECS=10 npx tsx demo.ts
 ```
 
-### Deploy del front (Cloudflare Pages)
-El front es un sitio 100% estático (`output: "export"`): todo habla con Solana desde el navegador.
+For the local demo, start Surfpool (`surfpool start --offline --no-deploy`) and deploy `anchor/target/deploy/novate.so` with `solana program deploy`. The scripts read keypairs from `~/.config/solana/` (`id.json` pays fees) and `~/.config/solana/novate/` (`dev`, `operator`, `payer`), configurable with `KEYS_DIR`. With `CLUSTER=devnet` they run against devnet.
 
+**Deploy the front end (Cloudflare Pages):**
 ```bash
 cd web
-# web/.env.local con NEXT_PUBLIC_USDC_MINT (el mint de scripts/.demo-state.json) y NEXT_PUBLIC_NOVATE_MOCK=0
-npm run build                                   # genera web/out
-npx wrangler pages deploy out --project-name novate --branch main   # https://novate.pages.dev (incluye web/functions)
+# web/.env.local with NEXT_PUBLIC_USDC_MINT (the mint in scripts/.demo-state.json) and NEXT_PUBLIC_NOVATE_MOCK=0
+npm run build                                                        # outputs web/out
+npx wrangler pages deploy out --project-name novate --branch main   # includes web/functions
 ```
 
-Para la demo local, levantá Surfpool (`surfpool start --offline --no-deploy`) y desplegá `anchor/target/deploy/novate.so` con `solana program deploy`. Los scripts leen las keypairs de `~/.config/solana/` (`id.json` paga) y de `~/.config/solana/novate/` (`dev`, `operator`, `payer`); se configuran con `KEYS_DIR`. Con `CLUSTER=devnet` corren contra devnet.
+## Payment button
+A dev can sell from their own site without writing code. In **My Listings** (or on the deal dashboard), every `Active` deal has **"Copy payment button"**, which generates a plain HTML link with inline styles (no JavaScript, no iframe) and a live preview:
 
-**Demo en vivo:** https://novate.pages.dev (devnet; necesitás una wallet como Phantom en devnet).
+```html
+<a href="https://novate.pages.dev/checkout?id=<deal>&amount=9.99&return=https%3A%2F%2Fexample.com%2Fthanks" style="...">Pay with Novate</a>
+```
 
-## Qué es on-chain y qué no
-- On-chain: la plata (cada cobro y su división), la licencia de operación, las publicaciones, las negociaciones y las reglas de compra y reversión.
-- Off-chain: las imágenes de portada (en R2; en el acuerdo queda solo el link) y la entrega del repo, del dominio y de las cuentas. Hoy queda como acuerdo entre las partes; en el roadmap está integrarlo con registradores y GitHub.
+- `amount` (optional): positive number with up to 6 decimals; when valid, the checkout shows it pre-filled and read-only. Invalid values are ignored and the customer types the amount.
+- `return` (optional): only `https://` URLs (or `http://localhost` for testing) are accepted; anything else is ignored. After a confirmed payment the checkout shows **"Back to <domain>"**, which links to the return URL with `?novate_tx=<signature>` appended. It **never redirects on its own**: the customer clicks.
+- Deals that are not `Active` show the button disabled, with the reason.
+
+**Next step (not in this version):** the dev's server verifies `novate_tx` on-chain (the transaction exists, targets their deal and pays the expected amount) before granting access.
+
+## What is on-chain and what isn't
+- **On-chain:** the money (every payment and its split), the operating license, the listings, the negotiations, and the buyout and revert rules.
+- **Off-chain:** cover images (in R2; the deal keeps only the link) and the handover of the repo, the domain and the accounts. Today that is an agreement between the parties; integrating it with registrars and GitHub is on the roadmap.
 
 ## Roadmap
-- Pagos con tarjeta convertidos a USDC antes de llegar al contrato, para que funcione con cualquier producto.
-- Licencia como NFT transferible.
-- Marketplace de proyectos y operadores con historial verificable.
+- Server-side verification of `novate_tx` for the payment button.
+- Card payments converted to USDC before reaching the program, so it works with any product.
+- License as a transferable NFT.
+- Marketplace of projects and operators with a verifiable track record.
+- External audit before any mainnet deployment.
 
-## Equipo
-- Santino Hickethier: backend y program.
-- Agustín Bravo: diseño y front.
+## Team
+- Santino Hickethier: backend and program.
+- Agustín Bravo: design and front end.
 
-## Licencia
-MIT
+## License
+[MIT](LICENSE)

@@ -31,14 +31,15 @@ Nadie tiene que confiar en nadie: las reglas son código público y verificable.
 - **Compra forzosa:** con la compra habilitada no hay reversión, y la parte del operador de cada cobro paga el precio hasta completarlo.
 - **Front** en Next.js con `@solana/kit`, Wallet Standard y un cliente TypeScript generado con Codama desde el IDL. Secciones: Explorar (con buscador y filtros), Mis publicaciones, Mis negociaciones y Mis acuerdos; inglés y español.
 - **Portadas:** se suben a Cloudflare R2 (bucket privado) por una función de Pages (`/api/upload`) que exige la firma de la wallet, limita 5 subidas por hora por wallet y 20 por día por IP, acepta solo JPG/PNG/WebP de hasta 1 MB y tiene topes duros por debajo del plan gratuito (costo cero).
-- **Tests**: 63 tests en Rust con LiteSVM (cada criterio de aceptación del intent tiene el suyo, con viaje en el tiempo sobre el reloj del cluster).
+- **Tests**: 65 tests en Rust con LiteSVM (cada criterio de aceptación del intent tiene el suyo, con viaje en el tiempo sobre el reloj del cluster).
+- **Seguridad:** revisión documentada en [SECURITY.md](SECURITY.md) (en inglés).
 - Red: **devnet** con USDC de prueba. Program ID: `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv`.
 
 ## Probarlo
 Requisitos: Rust estable, Solana CLI 4.1.x, Anchor CLI 1.2.1, Node 22+ (en Windows, la toolchain de Solana corre en WSL).
 
 ```bash
-# Program: build y tests (63 tests con LiteSVM)
+# Program: build y tests (65 tests con LiteSVM)
 cd anchor
 anchor build
 anchor test
