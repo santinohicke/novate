@@ -1,5 +1,5 @@
-import { ExploreView } from "./components/explore-view";
+import { LandingView } from "./components/home/landing-view";
 
 export default function HomePage() {
-  return <ExploreView />;
+  return <LandingView />;
 }

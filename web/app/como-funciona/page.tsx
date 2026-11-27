@@ -1,7 +1,15 @@
 "use client";
 
+import { AlertTriangle, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { NovateShell } from "../components/novate-shell";
+import {
+  buttonVariants,
+  Card,
+  CardContent,
+  Chip,
+  InsetSurface,
+} from "../components/ui";
 import { t, useLanguage } from "../lib/i18n";
 
 export default function ComoFuncionaPage() {
@@ -138,17 +146,14 @@ export default function ComoFuncionaPage() {
 
   return (
     <NovateShell>
-      <div className="mx-auto max-w-4xl space-y-8">
-        {/* Header + Devnet notice */}
-        <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6 md:p-8">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-              {t(lang, "Guide & Rules", "Guía y Reglas")}
-            </p>
-            <h1 className="text-3xl font-black tracking-tight md:text-4xl">
+      <div className="mx-auto max-w-4xl space-y-10">
+        {/* Intro + aviso de devnet */}
+        <section className="space-y-5">
+          <div className="space-y-3">
+            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
               {t(lang, "How Novate works", "Cómo funciona Novate")}
             </h1>
-            <p className="text-sm leading-relaxed text-muted">
+            <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
               {t(
                 lang,
                 "On-chain revenue-share agreements with a buyout option for side projects. A dev delegates operations to a growth operator, and the Solana program enforces every split, streak, buyout, and revert.",
@@ -157,22 +162,30 @@ export default function ComoFuncionaPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-            <strong className="font-bold">
+          <div className="flex items-start gap-3 rounded-2xl border border-status-waiting-border bg-status-waiting-bg p-4 text-sm leading-relaxed text-status-waiting-fg">
+            <AlertTriangle
+              size={18}
+              strokeWidth={2}
+              aria-hidden="true"
+              className="mt-0.5 shrink-0"
+            />
+            <p>
+              <strong className="font-semibold">
+                {t(
+                  lang,
+                  "Solana Devnet · Test USDC only — not real money.",
+                  "Solana Devnet · Solo USDC de prueba — no es plata real."
+                )}
+              </strong>{" "}
               {t(
                 lang,
-                "Solana Devnet · Test USDC only — not real money.",
-                "Solana Devnet · Solo USDC de prueba — no es plata real."
+                "This hackathon deployment runs on Solana Devnet with test tokens. Code, domains, and external accounts are handed over off-chain when an agreement is signed.",
+                "Este despliegue de hackathon corre en Solana Devnet con tokens de prueba. La entrega del código, dominio y cuentas del producto se coordina off-chain al firmar el acuerdo."
               )}
-            </strong>{" "}
-            {t(
-              lang,
-              "This hackathon deployment runs on Solana Devnet with test tokens. Code, domains, and external accounts are handed over off-chain when an agreement is signed.",
-              "Este despliegue de hackathon corre en Solana Devnet con tokens de prueba. La entrega del código, dominio y cuentas del producto se coordina off-chain al firmar el acuerdo."
-            )}
+            </p>
           </div>
 
-          <div className="rounded-xl border border-border-low bg-cream/40 p-4 text-xs leading-relaxed">
+          <InsetSurface className="p-4 text-sm leading-relaxed">
             <strong className="font-semibold text-foreground">
               {t(
                 lang,
@@ -180,115 +193,150 @@ export default function ComoFuncionaPage() {
                 "Conectar la wallet es tu login."
               )}
             </strong>{" "}
-            <span className="text-muted">
+            <span className="text-muted-foreground">
               {t(
                 lang,
                 "There are no emails or passwords. Connect a Wallet Standard Solana wallet top-right to publish, negotiate, sign, or pay — the same wallet can be Dev on your own projects and Operator on others.",
                 "No hay usuario ni contraseña. Conectá tu wallet de Solana arriba a la derecha para publicar, negociar, firmar o pagar: la misma wallet puede ser Dev en tus proyectos y Operador en otros."
               )}
             </span>
-          </div>
+          </InsetSurface>
         </section>
 
         {/* Roles */}
-        <section className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2 rounded-2xl border border-border-low bg-card p-6">
-            <span className="inline-block rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              Dev
-            </span>
-            <h2 className="text-lg font-bold">
-              {t(lang, "Built the product", "Creó el producto")}
-            </h2>
-            <p className="text-xs leading-relaxed text-muted">
-              {t(
-                lang,
-                "Publishes the project with revenue split, period goal, streak requirement, and buyout formula. Negotiates privately with interested operators, embeds the payment button, earns passive USDC from every sale, and receives the buyout price if unlocked and purchased.",
-                "Publica su proyecto con el reparto, la meta por período, la racha y la fórmula de compra. Negocia en privado con operadores interesados, pega el botón de pago en su web, cobra su porcentaje de cada venta en USDC y recibe el precio de compra si el operador alcanza la meta."
-              )}
-            </p>
-          </div>
+        <section
+          aria-labelledby="how-roles-heading"
+          className="space-y-4"
+        >
+          <h2
+            id="how-roles-heading"
+            className="font-display text-2xl font-semibold tracking-tight"
+          >
+            {t(lang, "Two roles, one contract", "Dos roles, un acuerdo")}
+          </h2>
 
-          <div className="space-y-2 rounded-2xl border border-border-low bg-card p-6">
-            <span className="inline-block rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-              {t(lang, "Operator", "Operador")}
-            </span>
-            <h2 className="text-lg font-bold">
-              {t(lang, "Grows & sells it", "Lo hace crecer y vende")}
-            </h2>
-            <p className="text-xs leading-relaxed text-muted">
-              {t(
-                lang,
-                "Explores open projects and either signs published terms or proposes custom terms privately. Operates and markets the product without upfront capital, earns their share of every USDC payment, unlocks the buyout option by hitting consecutive period goals, and can buy full ownership.",
-                "Explora proyectos abiertos y firma lo publicado o propone condiciones en privado. Opera y vende el producto sin poner capital inicial, cobra su porcentaje de cada venta en USDC, desbloquea la opción de compra cumpliendo la racha de metas y puede quedarse como dueño."
-              )}
-            </p>
+          <div className="grid gap-5 md:grid-cols-2">
+            <Card>
+              <CardContent className="space-y-3 pt-6">
+                <Chip>Dev</Chip>
+                <h3 className="font-display text-xl font-semibold">
+                  {t(lang, "Built the product", "Creó el producto")}
+                </h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {t(
+                    lang,
+                    "Publishes the project with revenue split, period goal, streak requirement, and buyout formula. Negotiates privately with interested operators, embeds the payment button, earns passive USDC from every sale, and receives the buyout price if unlocked and purchased.",
+                    "Publica su proyecto con el reparto, la meta por período, la racha y la fórmula de compra. Negocia en privado con operadores interesados, pega el botón de pago en su web, cobra su porcentaje de cada venta en USDC y recibe el precio de compra si el operador alcanza la meta."
+                  )}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="space-y-3 pt-6">
+                <Chip>{t(lang, "Operator", "Operador")}</Chip>
+                <h3 className="font-display text-xl font-semibold">
+                  {t(lang, "Grows & sells it", "Lo hace crecer y vende")}
+                </h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {t(
+                    lang,
+                    "Explores open projects and either signs published terms or proposes custom terms privately. Operates and markets the product without upfront capital, earns their share of every USDC payment, unlocks the buyout option by hitting consecutive period goals, and can buy full ownership.",
+                    "Explora proyectos abiertos y firma lo publicado o propone condiciones en privado. Opera y vende el producto sin poner capital inicial, cobra su porcentaje de cada venta en USDC, desbloquea la opción de compra cumpliendo la racha de metas y puede quedarse como dueño."
+                  )}
+                </p>
+              </CardContent>
+            </Card>
           </div>
         </section>
 
-        {/* Lifecycle */}
-        <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
+        {/* Ciclo completo */}
+        <section
+          aria-labelledby="how-lifecycle-heading"
+          className="space-y-4"
+        >
+          <h2
+            id="how-lifecycle-heading"
+            className="font-display text-2xl font-semibold tracking-tight"
+          >
             {t(lang, "Full lifecycle", "Ciclo completo")}
           </h2>
-          <div className="space-y-3">
-            {steps.map((step) => (
-              <div
-                key={step.num}
-                className="flex gap-4 rounded-xl border border-border-low bg-cream/30 p-4"
-              >
-                <span className="shrink-0 font-mono text-xs font-bold text-muted">
-                  {step.num}
-                </span>
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold">{step.title}</h3>
-                  <p className="text-xs leading-relaxed text-muted">
-                    {step.body}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+
+          <Card>
+            <ol className="divide-y divide-border">
+              {steps.map((step) => (
+                <li key={step.num} className="flex gap-4 p-5 sm:gap-5">
+                  <span className="shrink-0 font-display text-sm font-semibold tabular-nums text-accent-ink">
+                    {step.num}
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="font-display text-base font-semibold text-foreground">
+                      {step.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {step.body}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
         </section>
 
-        {/* FAQ */}
-        <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-            {t(lang, "Frequently Asked Questions", "Preguntas frecuentes")}
+        {/* Preguntas frecuentes */}
+        <section aria-labelledby="how-faq-heading" className="space-y-4">
+          <h2
+            id="how-faq-heading"
+            className="font-display text-2xl font-semibold tracking-tight"
+          >
+            {t(lang, "Frequently asked questions", "Preguntas frecuentes")}
           </h2>
-          <div className="divide-y divide-border-low">
-            {faqs.map((item) => (
-              <div key={item.q} className="space-y-1.5 py-4 first:pt-0 last:pb-0">
-                <h3 className="text-sm font-bold">{item.q}</h3>
-                <p className="text-xs leading-relaxed text-muted">{item.a}</p>
-              </div>
-            ))}
-          </div>
+
+          <Card>
+            <div className="divide-y divide-border">
+              {faqs.map((item) => (
+                <div key={item.q} className="space-y-1.5 p-5">
+                  <h3 className="font-display text-base font-semibold text-foreground">
+                    {item.q}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {item.a}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </Card>
         </section>
 
         {/* CTAs */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-low bg-card p-5">
-          <p className="text-xs text-muted">
-            {t(
-              lang,
-              "Ready to try it on Devnet?",
-              "¿Listo para probarlo en Devnet?"
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/explorar"
-              className="rounded-xl border border-border-low bg-cream/60 px-4 py-2 text-xs font-semibold transition hover:bg-cream"
-            >
-              {t(lang, "Explore projects", "Explorar proyectos")}
-            </Link>
-            <Link
-              href="/publicar"
-              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-            >
-              + {t(lang, "Publish your project", "Publicar tu proyecto")}
-            </Link>
+        <Card className="p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm font-medium text-muted-foreground">
+              {t(
+                lang,
+                "Ready to try it on Devnet?",
+                "¿Listo para probarlo en Devnet?"
+              )}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/explorar"
+                className={buttonVariants({ variant: "secondary", size: "md" })}
+              >
+                {t(lang, "Explore projects", "Explorar proyectos")}
+              </Link>
+              <Link
+                href="/publicar"
+                className={buttonVariants({ variant: "primary", size: "md" })}
+              >
+                <span>
+                  {t(lang, "Publish your project", "Publicar tu proyecto")}
+                </span>
+                <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+              </Link>
+            </div>
           </div>
-        </div>
+        </Card>
       </div>
     </NovateShell>
   );
