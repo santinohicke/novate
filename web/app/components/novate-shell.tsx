@@ -233,11 +233,21 @@ export function NovateShell({ children }: { children: ReactNode }) {
         </main>
 
         <footer className="border-t border-border-low py-5 text-center text-xs text-muted">
-          {t(
-            lang,
-            "Novate · Revenue-share with buyout option on Solana · Product code and domain transfer off-chain upon signing.",
-            "Novate · Revenue-share con opción de compra en Solana · El código y dominio se transfieren off-chain al firmar."
-          )}
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-6">
+            <span>
+              {t(
+                lang,
+                "Novate · Revenue-share with buyout option on Solana · Product code and domain transfer off-chain upon signing.",
+                "Novate · Revenue-share con opción de compra en Solana · El código y dominio se transfieren off-chain al firmar."
+              )}
+            </span>
+            <Link
+              href="/como-funciona"
+              className="font-semibold text-foreground underline underline-offset-2 hover:opacity-80"
+            >
+              {t(lang, "How it works", "Cómo funciona")}
+            </Link>
+          </div>
         </footer>
       </div>
     </div>
