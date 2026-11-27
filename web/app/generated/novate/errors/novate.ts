@@ -68,6 +68,8 @@ export const NOVATE_ERROR__NOT_YOUR_TURN = 0x1788; // 6024
 export const NOVATE_ERROR__INVALID_CATEGORY = 0x1789; // 6025
 /** ImageUrlTooLong: El link de la imagen supera el máximo */
 export const NOVATE_ERROR__IMAGE_URL_TOO_LONG = 0x178a; // 6026
+/** StaleNegotiation: La negociación es de una publicación anterior de este acuerdo */
+export const NOVATE_ERROR__STALE_NEGOTIATION = 0x178b; // 6027
 
 export type NovateError =
   | typeof NOVATE_ERROR__BUYOUT_LOCKED
@@ -91,6 +93,7 @@ export type NovateError =
   | typeof NOVATE_ERROR__NOT_OPERATOR
   | typeof NOVATE_ERROR__NOT_YOUR_TURN
   | typeof NOVATE_ERROR__SELF_ACCEPT
+  | typeof NOVATE_ERROR__STALE_NEGOTIATION
   | typeof NOVATE_ERROR__TERMS_CHANGED
   | typeof NOVATE_ERROR__URL_TOO_LONG
   | typeof NOVATE_ERROR__WRONG_DESTINATION
@@ -122,6 +125,7 @@ if (process.env.NODE_ENV !== "production") {
     [NOVATE_ERROR__NOT_OPERATOR]: `Solo el operador titular puede comprar`,
     [NOVATE_ERROR__NOT_YOUR_TURN]: `No es tu turno: la última oferta es tuya`,
     [NOVATE_ERROR__SELF_ACCEPT]: `El operador tiene que ser una wallet distinta del dev`,
+    [NOVATE_ERROR__STALE_NEGOTIATION]: `La negociación es de una publicación anterior de este acuerdo`,
     [NOVATE_ERROR__TERMS_CHANGED]: `Las condiciones publicadas cambiaron: revisá la versión vigente`,
     [NOVATE_ERROR__URL_TOO_LONG]: `La URL supera el máximo`,
     [NOVATE_ERROR__WRONG_DESTINATION]: `La cuenta de destino no pertenece a la parte del acuerdo`,

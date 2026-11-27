@@ -134,6 +134,10 @@ const NOVATE_ERRORS: Record<number, { en: string; es: string }> = {
     en: "Image URL exceeds 200 bytes.",
     es: "El link de la imagen supera los 200 bytes.",
   },
+  6027: {
+    en: "This negotiation belongs to an earlier listing of this deal.",
+    es: "La negociación es de una publicación anterior de este acuerdo.",
+  },
 };
 
 function findNovateCustomCode(err: unknown): number | null {

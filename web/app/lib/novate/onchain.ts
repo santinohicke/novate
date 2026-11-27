@@ -772,8 +772,11 @@ export function createOnchainNovateClient({
       const termsErr = validateNegotiableTerms(terms);
       if (termsErr) throw new Error(termsErr);
       const negAddr = address(negotiationId);
+      const current = await fetchOnchainNegotiation(rpc, negAddr);
+      if (!current) throw new Error("No se encontró la negociación.");
       const ix = getCounterOfferInstruction({
         signer: activeSigner,
+        deal: address(current.dealId),
         negotiation: negAddr,
         terms: toProgramTerms(terms),
       });

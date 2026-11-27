@@ -21,6 +21,8 @@ import {
   getBytesEncoder,
   getStructDecoder,
   getStructEncoder,
+  getU64Decoder,
+  getU64Encoder,
   getU8Decoder,
   getU8Encoder,
   transformEncoder,
@@ -64,6 +66,11 @@ export type Negotiation = {
   terms: Terms;
   lastOfferBy: Party;
   bump: number;
+  /**
+   * Copia de `deal.created_slot` al abrirse: si el acuerdo se despublica y se recrea con el
+   * mismo `deal_id` (misma PDA), esta negociación ya no sirve para el acuerdo nuevo.
+   */
+  dealCreatedSlot: bigint;
 };
 
 export type NegotiationArgs = {
@@ -74,6 +81,11 @@ export type NegotiationArgs = {
   terms: TermsArgs;
   lastOfferBy: PartyArgs;
   bump: number;
+  /**
+   * Copia de `deal.created_slot` al abrirse: si el acuerdo se despublica y se recrea con el
+   * mismo `deal_id` (misma PDA), esta negociación ya no sirve para el acuerdo nuevo.
+   */
+  dealCreatedSlot: number | bigint;
 };
 
 /** Gets the encoder for {@link NegotiationArgs} account data. */
@@ -87,6 +99,7 @@ export function getNegotiationEncoder(): Encoder<NegotiationArgs> {
       ["terms", getTermsEncoder()],
       ["lastOfferBy", getPartyEncoder()],
       ["bump", getU8Encoder()],
+      ["dealCreatedSlot", getU64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: NEGOTIATION_DISCRIMINATOR }),
   );
@@ -102,6 +115,7 @@ export function getNegotiationDecoder(): Decoder<Negotiation> {
     ["terms", getTermsDecoder()],
     ["lastOfferBy", getPartyDecoder()],
     ["bump", getU8Decoder()],
+    ["dealCreatedSlot", getU64Decoder()],
   ]);
 }
 

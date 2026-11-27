@@ -24,6 +24,7 @@ import {
   type Instruction,
   type InstructionWithAccounts,
   type InstructionWithData,
+  type ReadonlyAccount,
   type ReadonlySignerAccount,
   type ReadonlyUint8Array,
   type TransactionSigner,
@@ -51,6 +52,7 @@ export function getCounterOfferDiscriminatorBytes() {
 export type CounterOfferInstruction<
   TProgram extends string = typeof NOVATE_PROGRAM_ADDRESS,
   TAccountSigner extends string | AccountMeta<string> = string,
+  TAccountDeal extends string | AccountMeta<string> = string,
   TAccountNegotiation extends string | AccountMeta<string> = string,
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
@@ -61,6 +63,9 @@ export type CounterOfferInstruction<
         ? ReadonlySignerAccount<TAccountSigner> &
             AccountSignerMeta<TAccountSigner>
         : TAccountSigner,
+      TAccountDeal extends string
+        ? ReadonlyAccount<TAccountDeal>
+        : TAccountDeal,
       TAccountNegotiation extends string
         ? WritableAccount<TAccountNegotiation>
         : TAccountNegotiation,
@@ -104,23 +109,28 @@ export function getCounterOfferInstructionDataCodec(): Codec<
 
 export type CounterOfferInput<
   TAccountSigner extends string = string,
+  TAccountDeal extends string = string,
   TAccountNegotiation extends string = string,
 > = {
   signer: TransactionSigner<TAccountSigner>;
+  /** Solo lectura: la contraoferta exige que el acuerdo siga Abierto y sea el mismo. */
+  deal: Address<TAccountDeal>;
   negotiation: Address<TAccountNegotiation>;
   terms: CounterOfferInstructionDataArgs["terms"];
 };
 
 export function getCounterOfferInstruction<
   TAccountSigner extends string,
+  TAccountDeal extends string,
   TAccountNegotiation extends string,
   TProgramAddress extends Address = typeof NOVATE_PROGRAM_ADDRESS,
 >(
-  input: CounterOfferInput<TAccountSigner, TAccountNegotiation>,
+  input: CounterOfferInput<TAccountSigner, TAccountDeal, TAccountNegotiation>,
   config?: { programAddress?: TProgramAddress },
 ): CounterOfferInstruction<
   TProgramAddress,
   TAccountSigner,
+  TAccountDeal,
   TAccountNegotiation
 > {
   // Program address.
@@ -129,6 +139,7 @@ export function getCounterOfferInstruction<
   // Original accounts.
   const originalAccounts = {
     signer: { value: input.signer ?? null, isWritable: false },
+    deal: { value: input.deal ?? null, isWritable: false },
     negotiation: { value: input.negotiation ?? null, isWritable: true },
   };
   const accounts = originalAccounts as Record<
@@ -143,6 +154,7 @@ export function getCounterOfferInstruction<
   return Object.freeze({
     accounts: [
       getAccountMeta(accounts.signer),
+      getAccountMeta(accounts.deal),
       getAccountMeta(accounts.negotiation),
     ],
     data: getCounterOfferInstructionDataEncoder().encode(
@@ -152,6 +164,7 @@ export function getCounterOfferInstruction<
   } as CounterOfferInstruction<
     TProgramAddress,
     TAccountSigner,
+    TAccountDeal,
     TAccountNegotiation
   >);
 }
@@ -163,7 +176,9 @@ export type ParsedCounterOfferInstruction<
   programAddress: Address<TProgram>;
   accounts: {
     signer: TAccountMetas[0];
-    negotiation: TAccountMetas[1];
+    /** Solo lectura: la contraoferta exige que el acuerdo siga Abierto y sea el mismo. */
+    deal: TAccountMetas[1];
+    negotiation: TAccountMetas[2];
   };
   data: CounterOfferInstructionData;
 };
@@ -176,7 +191,7 @@ export function parseCounterOfferInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedCounterOfferInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 2) {
+  if (instruction.accounts.length < 3) {
     // TODO: Coded error.
     throw new Error("Not enough accounts");
   }
@@ -188,7 +203,11 @@ export function parseCounterOfferInstruction<
   };
   return {
     programAddress: instruction.programAddress,
-    accounts: { signer: getNextAccount(), negotiation: getNextAccount() },
+    accounts: {
+      signer: getNextAccount(),
+      deal: getNextAccount(),
+      negotiation: getNextAccount(),
+    },
     data: getCounterOfferInstructionDataDecoder().decode(instruction.data),
   };
 }

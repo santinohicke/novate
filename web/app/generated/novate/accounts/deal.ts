@@ -117,6 +117,8 @@ export type Deal = {
   totalPlatform: bigint;
   totalDev: bigint;
   totalOperator: bigint;
+  /** Slot de creación: distingue un acuerdo recreado con el mismo `deal_id` (misma PDA). */
+  createdSlot: bigint;
 };
 
 export type DealArgs = {
@@ -166,6 +168,8 @@ export type DealArgs = {
   totalPlatform: number | bigint;
   totalDev: number | bigint;
   totalOperator: number | bigint;
+  /** Slot de creación: distingue un acuerdo recreado con el mismo `deal_id` (misma PDA). */
+  createdSlot: number | bigint;
 };
 
 /** Gets the encoder for {@link DealArgs} account data. */
@@ -207,6 +211,7 @@ export function getDealEncoder(): Encoder<DealArgs> {
       ["totalPlatform", getU64Encoder()],
       ["totalDev", getU64Encoder()],
       ["totalOperator", getU64Encoder()],
+      ["createdSlot", getU64Encoder()],
     ]),
     (value) => ({ ...value, discriminator: DEAL_DISCRIMINATOR }),
   );
@@ -250,6 +255,7 @@ export function getDealDecoder(): Decoder<Deal> {
     ["totalPlatform", getU64Decoder()],
     ["totalDev", getU64Decoder()],
     ["totalOperator", getU64Decoder()],
+    ["createdSlot", getU64Decoder()],
   ]);
 }
 

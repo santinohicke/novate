@@ -168,7 +168,7 @@ async function main() {
   );
   await send(
     dev,
-    [getCounterOfferInstruction({ signer: dev, negotiation: negC, terms: terms(5000, 50n * USDC) })],
+    [getCounterOfferInstruction({ signer: dev, deal: dealC, negotiation: negC, terms: terms(5000, 50n * USDC) })],
     "dev contraoferta 50/50 y precio 50",
   );
   const n = (await fetchNegotiation(rpc, negC)).data;
