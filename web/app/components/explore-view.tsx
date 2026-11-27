@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { parseTransactionError } from "../lib/errors";
 import { t, useLanguage } from "../lib/i18n";
 import {
@@ -13,6 +13,23 @@ import {
 } from "../lib/novate";
 import { ExploreDealCard } from "./deal-ui";
 import { NovateShell } from "./novate-shell";
+
+const BANNER_DISMISSED_KEY = "novate:explore-steps-dismissed";
+const bannerListeners = new Set<() => void>();
+
+function subscribeBanner(listener: () => void): () => void {
+  bannerListeners.add(listener);
+  return () => bannerListeners.delete(listener);
+}
+
+function getBannerDismissedSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(BANNER_DISMISSED_KEY) === "1";
+}
+
+function getServerBannerDismissedSnapshot(): boolean {
+  return false;
+}
 
 type CategoryFilter = "ALL" | DealCategory;
 type PriceTypeFilter = "ALL" | PriceFormula["kind"];
@@ -31,6 +48,18 @@ export function ExploreView() {
     useState<PriceTypeFilter>("ALL");
   const [minOpPercent, setMinOpPercent] = useState<number>(0);
   const [sortBy, setSortBy] = useState<SortMode>("newest");
+  const bannerDismissed = useSyncExternalStore(
+    subscribeBanner,
+    getBannerDismissedSnapshot,
+    getServerBannerDismissedSnapshot
+  );
+
+  const dismissBanner = () => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(BANNER_DISMISSED_KEY, "1");
+    }
+    bannerListeners.forEach((cb) => cb());
+  };
 
   // Explorar muestra ÚNICAMENTE publicaciones Abiertas (nada de negociaciones ni otros estados).
   const openDeals = useMemo(() => {
@@ -82,6 +111,140 @@ export function ExploreView() {
   return (
     <NovateShell>
       <div className="space-y-8">
+        {/* Franja de 3 pasos */}
+        {!bannerDismissed && (
+          <section
+            aria-label={t(lang, "How Novate works", "Cómo funciona Novate")}
+            className="relative rounded-2xl border border-border-low bg-card p-4 pr-10 sm:p-5 sm:pr-12"
+          >
+            <button
+              type="button"
+              onClick={dismissBanner}
+              aria-label={t(lang, "Dismiss guide", "Cerrar guía")}
+              className="absolute top-3 right-3 cursor-pointer rounded-lg p-1.5 text-muted transition hover:bg-cream hover:text-foreground"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                className="h-4 w-4"
+                aria-hidden="true"
+              >
+                <path d="M4 4l8 8M12 4l-8 8" strokeLinecap="round" />
+              </svg>
+            </button>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="flex items-start gap-3">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-low bg-cream/60 text-foreground">
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 14.5v.5A1.5 1.5 0 0 0 5.5 16.5h9a1.5 1.5 0 0 0 1.5-1.5v-.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold">
+                    {t(lang, "1. Publish", "1. Publicá")}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {t(
+                      lang,
+                      "List your side project with split, goal, and buyout rules.",
+                      "Publicá tu proyecto con reparto, meta y reglas de compra."
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-low bg-cream/60 text-foreground">
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M4.5 7.5h10.5m0 0L12.5 5m2.5 2.5L12.5 10M15.5 12.5H5m0 0L7.5 10M5 12.5L7.5 15"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold">
+                    {t(lang, "2. Negotiate", "2. Negociá")}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {t(
+                      lang,
+                      "Operators sign as-is or send private terms offers on-chain.",
+                      "Operadores firman tal cual o negocian condiciones en privado."
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border-low bg-cream/60 text-foreground">
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  >
+                    <circle cx="10" cy="10" r="6.5" />
+                    <path
+                      d="M10 6.5v7m-2-5.25c0-.83.9-1.25 2-1.25s2 .42 2 1.25-.9 1.25-2 1.25-2 .42-2 1.25.9 1.25 2 1.25 2-.42 2-1.25"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold">
+                    {t(
+                      lang,
+                      "3. Get paid automatically",
+                      "3. Cobrá automático"
+                    )}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {t(
+                      lang,
+                      "Every USDC payment splits on-chain to dev, operator, and fee.",
+                      "Cada cobro en USDC se divide solo entre dev, operador y comisión."
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3 border-t border-border-low pt-2.5 text-xs">
+              <Link
+                href="/como-funciona"
+                className="font-semibold text-foreground underline underline-offset-2 hover:opacity-80"
+              >
+                {t(lang, "How it works →", "Cómo funciona →")}
+              </Link>
+            </div>
+          </section>
+        )}
+
         {/* Hero */}
         <section className="flex flex-col gap-6 rounded-2xl border border-border-low bg-card/85 p-6 md:flex-row md:items-center md:justify-between">
           <div className="max-w-2xl space-y-2">

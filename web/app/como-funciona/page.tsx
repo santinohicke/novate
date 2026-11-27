@@ -1,0 +1,295 @@
+"use client";
+
+import Link from "next/link";
+import { NovateShell } from "../components/novate-shell";
+import { t, useLanguage } from "../lib/i18n";
+
+export default function ComoFuncionaPage() {
+  const { lang } = useLanguage();
+
+  const steps = [
+    {
+      num: "01",
+      title: t(lang, "Publish (Open)", "Publicar (Abierto)"),
+      body: t(
+        lang,
+        "The dev creates an on-chain deal with product name, URL, category, description, optional cover image, revenue split, period goal, required streak, buyout formula, and inactivity window. While Open, the dev can edit terms (bumping version) or unpublish to recover rent.",
+        "El dev crea un acuerdo on-chain con nombre, URL, categoría, descripción, portada opcional, reparto, meta por período, racha requerida, fórmula de compra y plazo sin ventas. Mientras está Abierto, puede editar condiciones (sube la versión) o despublicar para recuperar la renta."
+      ),
+    },
+    {
+      num: "02",
+      title: t(lang, "Negotiate (private, optional)", "Negociar (privado, opcional)"),
+      body: t(
+        lang,
+        "Operators can sign published terms directly or open a private terms-only negotiation (no chat). Dev and operator exchange counter-offers without altering the public listing; only the two parties see it on the web.",
+        "Un operador puede firmar lo publicado tal cual o abrir una negociación privada de solo condiciones (sin chat). Dev y operador intercambian contraofertas sin cambiar la publicación; en la web solo la ven las dos partes."
+      ),
+    },
+    {
+      num: "03",
+      title: t(lang, "Sign (Active)", "Firmar (Activo)"),
+      body: t(
+        lang,
+        "When an operator signs the current published version or either side accepts the latest negotiation offer, the deal moves to Active. The rules are locked on-chain and cannot be changed.",
+        "Cuando un operador firma la versión publicada vigente o una parte acepta la última oferta de la negociación, el acuerdo pasa a Activo. Las reglas quedan fijas on-chain y nadie puede cambiarlas."
+      ),
+    },
+    {
+      num: "04",
+      title: t(
+        lang,
+        "Collect with automatic split",
+        "Cobrar con división automática"
+      ),
+      body: t(
+        lang,
+        "Customers pay in USDC via the checkout link or embedded payment button. In the same transaction, Novate takes a 3% platform fee and transfers the remaining 97% net directly to the dev and operator wallets. The program never holds funds.",
+        "Los clientes pagan en USDC desde el checkout o el botón de pago embebido. En la misma transacción, Novate cobra el 3% de comisión y transfiere el 97% neto directo a las wallets del dev y del operador. El program nunca retiene fondos."
+      ),
+    },
+    {
+      num: "05",
+      title: t(lang, "Streak & periods", "Racha y períodos"),
+      body: t(
+        lang,
+        "Each fixed period closes lazily on the next interaction. Reaching the period revenue goal increments the streak by 1; missing it resets the streak to 0.",
+        "Cada período fijo se cierra perezosamente en la siguiente interacción. Si lo facturado alcanza la meta, la racha suma 1; si no, vuelve a 0."
+      ),
+    },
+    {
+      num: "06",
+      title: t(
+        lang,
+        "Forced buyout & Buyout (Bought)",
+        "Compra forzosa y Compra (Comprado)"
+      ),
+      body: t(
+        lang,
+        "Once the streak reaches the required count, buyout is permanently unlocked and the price is fixed. From then on, the operator's share of every checkout payment goes to the dev toward the buyout price until completed, or the operator can pay the remaining balance at once. In Bought state, Novate's intervention ends.",
+        "Cuando la racha llega a la cantidad requerida, la compra queda habilitada para siempre y se fija el precio. Desde ese momento, la parte del operador de cada cobro va al dev hasta completar el precio (compra forzosa), o el operador puede pagar el resto de una vez. En Comprado termina la intervención de Novate."
+      ),
+    },
+    {
+      num: "07",
+      title: t(
+        lang,
+        "Inactivity revert (Reverted)",
+        "Reversión por falta de ventas (Revertido)"
+      ),
+      body: t(
+        lang,
+        "If buyout is not unlocked yet and no payment arrives within the inactivity window, any wallet can trigger a revert. The deal moves to Reverted, the operator loses the license, and the project returns to the dev.",
+        "Si la compra todavía no está habilitada y pasa el plazo sin cobros, cualquiera puede ejecutar la reversión. El acuerdo pasa a Revertido, el operador pierde la licencia y el proyecto vuelve al dev."
+      ),
+    },
+  ];
+
+  const faqs = [
+    {
+      q: t(
+        lang,
+        "Who can see my negotiations?",
+        "¿Quién ve mis negociaciones?"
+      ),
+      a: t(
+        lang,
+        "On Novate's web app, each private negotiation is only displayed to the two wallets involved (the dev and that operator) — never in Explore or to anyone else. Because Solana accounts are public, anyone inspecting the blockchain directly can read raw account data, but only the two parties can counter-offer, accept, or close it.",
+        "En la web de Novate, cada negociación privada solo se muestra a las dos wallets involucradas (el dev y ese operador) — nunca en Explorar ni a terceros. Como las cuentas de Solana son públicas, quien inspeccione la blockchain directo puede leer los datos, pero solo las dos partes pueden contraofertar, aceptar o cerrarla."
+      ),
+    },
+    {
+      q: t(
+        lang,
+        "What happens if there are no sales?",
+        "¿Qué pasa si no hay ventas?"
+      ),
+      a: t(
+        lang,
+        "If the agreed inactivity window passes without any payment (since acceptance or the last payment) and buyout has not been unlocked yet, anyone can execute the revert instruction. The deal becomes Reverted, the operator loses the operating license, and the product returns to the dev.",
+        "Si pasa el plazo máximo sin ventas (desde la firma o desde el último cobro) y la compra todavía no está habilitada, cualquier wallet puede ejecutar la reversión. El acuerdo pasa a Revertido, el operador pierde la licencia y el producto vuelve al dev."
+      ),
+    },
+    {
+      q: t(
+        lang,
+        "Can I change what I published?",
+        "¿Puedo cambiar lo publicado?"
+      ),
+      a: t(
+        lang,
+        "Yes, as long as the deal is still Open. From My Listings you can edit the split, goal, streak, durations, buyout formula, description, category, and cover image — each edit increments the version number so operators cannot accidentally sign old terms — or unpublish to recover rent. Once signed (Active), terms are immutable on-chain.",
+        "Sí, mientras el acuerdo siga Abierto. Desde Mis publicaciones podés editar reparto, meta, racha, plazos, fórmula de compra, descripción, categoría y portada — cada edición sube la versión para que nadie firme condiciones viejas sin verlas — o despublicar para recuperar la renta. Una vez firmado (Activo), las reglas no cambian más."
+      ),
+    },
+    {
+      q: t(
+        lang,
+        "Does Novate charge a fee?",
+        "¿Cobra comisión Novate?"
+      ),
+      a: t(
+        lang,
+        "Yes, a fixed 3% platform fee (300 bps) on every USDC checkout payment (before splitting the remaining 97% net between dev and operator) and on the remaining balance paid in a buyout transaction. Publishing, editing, negotiating, and reverting carry no Novate fee beyond Solana network transaction fees and refundable account rent.",
+        "Sí, una comisión fija del 3% de plataforma (300 bps) sobre cada cobro en USDC (antes de repartir el 97% neto entre dev y operador) y sobre el saldo pagado en una compra. Publicar, editar, negociar y revertir no tienen comisión de Novate (solo el costo mínimo de red y renta reembolsable de Solana)."
+      ),
+    },
+  ];
+
+  return (
+    <NovateShell>
+      <div className="mx-auto max-w-4xl space-y-8">
+        {/* Header + Devnet notice */}
+        <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6 md:p-8">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+              {t(lang, "Guide & Rules", "Guía y Reglas")}
+            </p>
+            <h1 className="text-3xl font-black tracking-tight md:text-4xl">
+              {t(lang, "How Novate works", "Cómo funciona Novate")}
+            </h1>
+            <p className="text-sm leading-relaxed text-muted">
+              {t(
+                lang,
+                "On-chain revenue-share agreements with a buyout option for side projects. A dev delegates operations to a growth operator, and the Solana program enforces every split, streak, buyout, and revert.",
+                "Acuerdos de revenue-share con opción de compra que se ejecutan solos en Solana: un dev cede la operación de su side project a un operador, y el program divide cada cobro, habilita la compra por metas o devuelve el proyecto si no hay ventas."
+              )}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+            <strong className="font-bold">
+              {t(
+                lang,
+                "Solana Devnet · Test USDC only — not real money.",
+                "Solana Devnet · Solo USDC de prueba — no es plata real."
+              )}
+            </strong>{" "}
+            {t(
+              lang,
+              "This hackathon deployment runs on Solana Devnet with test tokens. Code, domains, and external accounts are handed over off-chain when an agreement is signed.",
+              "Este despliegue de hackathon corre en Solana Devnet con tokens de prueba. La entrega del código, dominio y cuentas del producto se coordina off-chain al firmar el acuerdo."
+            )}
+          </div>
+
+          <div className="rounded-xl border border-border-low bg-cream/40 p-4 text-xs leading-relaxed">
+            <strong className="font-semibold text-foreground">
+              {t(
+                lang,
+                "Connecting your wallet is your login.",
+                "Conectar la wallet es tu login."
+              )}
+            </strong>{" "}
+            <span className="text-muted">
+              {t(
+                lang,
+                "There are no emails or passwords. Connect a Wallet Standard Solana wallet top-right to publish, negotiate, sign, or pay — the same wallet can be Dev on your own projects and Operator on others.",
+                "No hay usuario ni contraseña. Conectá tu wallet de Solana arriba a la derecha para publicar, negociar, firmar o pagar: la misma wallet puede ser Dev en tus proyectos y Operador en otros."
+              )}
+            </span>
+          </div>
+        </section>
+
+        {/* Roles */}
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2 rounded-2xl border border-border-low bg-card p-6">
+            <span className="inline-block rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              Dev
+            </span>
+            <h2 className="text-lg font-bold">
+              {t(lang, "Built the product", "Creó el producto")}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted">
+              {t(
+                lang,
+                "Publishes the project with revenue split, period goal, streak requirement, and buyout formula. Negotiates privately with interested operators, embeds the payment button, earns passive USDC from every sale, and receives the buyout price if unlocked and purchased.",
+                "Publica su proyecto con el reparto, la meta por período, la racha y la fórmula de compra. Negocia en privado con operadores interesados, pega el botón de pago en su web, cobra su porcentaje de cada venta en USDC y recibe el precio de compra si el operador alcanza la meta."
+              )}
+            </p>
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-border-low bg-card p-6">
+            <span className="inline-block rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+              {t(lang, "Operator", "Operador")}
+            </span>
+            <h2 className="text-lg font-bold">
+              {t(lang, "Grows & sells it", "Lo hace crecer y vende")}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted">
+              {t(
+                lang,
+                "Explores open projects and either signs published terms or proposes custom terms privately. Operates and markets the product without upfront capital, earns their share of every USDC payment, unlocks the buyout option by hitting consecutive period goals, and can buy full ownership.",
+                "Explora proyectos abiertos y firma lo publicado o propone condiciones en privado. Opera y vende el producto sin poner capital inicial, cobra su porcentaje de cada venta en USDC, desbloquea la opción de compra cumpliendo la racha de metas y puede quedarse como dueño."
+              )}
+            </p>
+          </div>
+        </section>
+
+        {/* Lifecycle */}
+        <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
+            {t(lang, "Full lifecycle", "Ciclo completo")}
+          </h2>
+          <div className="space-y-3">
+            {steps.map((step) => (
+              <div
+                key={step.num}
+                className="flex gap-4 rounded-xl border border-border-low bg-cream/30 p-4"
+              >
+                <span className="shrink-0 font-mono text-xs font-bold text-muted">
+                  {step.num}
+                </span>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold">{step.title}</h3>
+                  <p className="text-xs leading-relaxed text-muted">
+                    {step.body}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
+            {t(lang, "Frequently Asked Questions", "Preguntas frecuentes")}
+          </h2>
+          <div className="divide-y divide-border-low">
+            {faqs.map((item) => (
+              <div key={item.q} className="space-y-1.5 py-4 first:pt-0 last:pb-0">
+                <h3 className="text-sm font-bold">{item.q}</h3>
+                <p className="text-xs leading-relaxed text-muted">{item.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* CTAs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-low bg-card p-5">
+          <p className="text-xs text-muted">
+            {t(
+              lang,
+              "Ready to try it on Devnet?",
+              "¿Listo para probarlo en Devnet?"
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/explorar"
+              className="rounded-xl border border-border-low bg-cream/60 px-4 py-2 text-xs font-semibold transition hover:bg-cream"
+            >
+              {t(lang, "Explore projects", "Explorar proyectos")}
+            </Link>
+            <Link
+              href="/publicar"
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+            >
+              + {t(lang, "Publish your project", "Publicar tu proyecto")}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </NovateShell>
+  );
+}
