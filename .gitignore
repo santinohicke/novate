@@ -19,3 +19,4 @@ dist/
 *.tsbuildinfo
 .DS_Store
 .vercel
+scripts/.demo-state.json
