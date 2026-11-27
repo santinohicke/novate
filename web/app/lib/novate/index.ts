@@ -4,6 +4,8 @@ export {
   novateMockClient,
   subscribeDeals,
   getDealsSnapshot,
+  subscribeNegotiations,
+  getNegotiationsSnapshot,
   resetMockDeals,
 } from "./client";
 export {
@@ -11,6 +13,7 @@ export {
   deriveAta,
   fetchOnchainDeal,
   listOnchainDeals,
+  listOnchainNegotiationsForWallet,
   mapOnchainDeal,
 } from "./onchain";
 export {
@@ -19,6 +22,8 @@ export {
   useNovateDealsState,
   useNovateDeal,
   useNovateDealState,
+  useNovateNegotiations,
+  useNovateNegotiationsState,
   useActiveIdentity,
   useNowSeconds,
   NovateIdentityProvider,

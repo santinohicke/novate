@@ -1,11 +1,12 @@
 import {
   calculateBuyout,
   calculatePaymentSplit,
+  isValidCategory,
   projectDealState,
   utf8ByteLength,
-  validatePriceFormula,
+  validateNegotiableTerms,
 } from "./math";
-import { createSeedDeals } from "./mock-data";
+import { createSeedDeals, createSeedNegotiations } from "./mock-data";
 import {
   DEFAULT_PLATFORM_FEE_BPS,
   DEFAULT_USDC_MINT,
@@ -13,11 +14,58 @@ import {
   type BuyoutBreakdown,
   type CreateDealInput,
   type Deal,
+  type NegotiableTerms,
+  type Negotiation,
   type NovateClient,
   type PaymentSplit,
+  type PriceFormula,
+  type UpdateTermsInput,
 } from "./types";
 
-const STORAGE_KEY = "novate:mock-deals:v1";
+const STORAGE_KEY = "novate:mock-deals:v2";
+const NEG_STORAGE_KEY = "novate:mock-negotiations:v1";
+
+type SerializedFormula =
+  | { kind: "fixed"; amount: string }
+  | {
+      kind: "tiers";
+      tiers: { min: string; max: string; price: string }[];
+    }
+  | { kind: "multiple"; multiplier: number };
+
+function serializeFormula(formula: PriceFormula): SerializedFormula {
+  if (formula.kind === "fixed") {
+    return { kind: "fixed", amount: formula.amount.toString() };
+  }
+  if (formula.kind === "tiers") {
+    return {
+      kind: "tiers",
+      tiers: formula.tiers.map((t) => ({
+        min: t.min.toString(),
+        max: t.max.toString(),
+        price: t.price.toString(),
+      })),
+    };
+  }
+  return formula;
+}
+
+function deserializeFormula(raw: SerializedFormula): PriceFormula {
+  if (raw.kind === "fixed") {
+    return { kind: "fixed", amount: BigInt(raw.amount) };
+  }
+  if (raw.kind === "tiers") {
+    return {
+      kind: "tiers",
+      tiers: raw.tiers.map((t) => ({
+        min: BigInt(t.min),
+        max: BigInt(t.max),
+        price: BigInt(t.price),
+      })),
+    };
+  }
+  return raw;
+}
 
 type SerializedDeal = Omit<
   Deal,
@@ -46,13 +94,7 @@ type SerializedDeal = Omit<
   totalOperator: string;
   boughtPrice: string | null;
   buyoutPaid: string;
-  priceFormula:
-    | { kind: "fixed"; amount: string }
-    | {
-        kind: "tiers";
-        tiers: { min: string; max: string; price: string }[];
-      }
-    | { kind: "multiple"; multiplier: number };
+  priceFormula: SerializedFormula;
   events: Array<{
     id: string;
     timestamp: number;
@@ -65,6 +107,15 @@ type SerializedDeal = Omit<
     signature: string;
     note?: string;
   }>;
+};
+
+type SerializedNegotiation = Omit<
+  Negotiation,
+  "dealNumericId" | "threshold" | "priceFormula"
+> & {
+  dealNumericId: string;
+  threshold: string;
+  priceFormula: SerializedFormula;
 };
 
 function serializeDeal(deal: Deal): SerializedDeal {
@@ -81,19 +132,7 @@ function serializeDeal(deal: Deal): SerializedDeal {
     totalOperator: deal.totalOperator.toString(),
     boughtPrice: deal.boughtPrice?.toString() ?? null,
     buyoutPaid: deal.buyoutPaid.toString(),
-    priceFormula:
-      deal.priceFormula.kind === "fixed"
-        ? { kind: "fixed", amount: deal.priceFormula.amount.toString() }
-        : deal.priceFormula.kind === "tiers"
-          ? {
-              kind: "tiers",
-              tiers: deal.priceFormula.tiers.map((t) => ({
-                min: t.min.toString(),
-                max: t.max.toString(),
-                price: t.price.toString(),
-              })),
-            }
-          : deal.priceFormula,
+    priceFormula: serializeFormula(deal.priceFormula),
     events: deal.events.map((ev) => ({
       ...ev,
       amount: ev.amount?.toString(),
@@ -107,6 +146,10 @@ function serializeDeal(deal: Deal): SerializedDeal {
 function deserializeDeal(raw: SerializedDeal): Deal {
   return {
     ...raw,
+    description: raw.description ?? "",
+    category: isValidCategory(raw.category) ? raw.category : 5,
+    imageUrl: raw.imageUrl ?? "",
+    termsVersion: Number.isInteger(raw.termsVersion) ? raw.termsVersion : 1,
     dealId: BigInt(raw.dealId),
     threshold: BigInt(raw.threshold),
     currentPeriodRevenue: BigInt(raw.currentPeriodRevenue),
@@ -119,19 +162,7 @@ function deserializeDeal(raw: SerializedDeal): Deal {
     totalOperator: BigInt(raw.totalOperator),
     boughtPrice: raw.boughtPrice !== null ? BigInt(raw.boughtPrice) : null,
     buyoutPaid: BigInt(raw.buyoutPaid ?? "0"),
-    priceFormula:
-      raw.priceFormula.kind === "fixed"
-        ? { kind: "fixed", amount: BigInt(raw.priceFormula.amount) }
-        : raw.priceFormula.kind === "tiers"
-          ? {
-              kind: "tiers",
-              tiers: raw.priceFormula.tiers.map((t) => ({
-                min: BigInt(t.min),
-                max: BigInt(t.max),
-                price: BigInt(t.price),
-              })),
-            }
-          : raw.priceFormula,
+    priceFormula: deserializeFormula(raw.priceFormula),
     events: raw.events.map((ev) => ({
       ...ev,
       amount: ev.amount !== undefined ? BigInt(ev.amount) : undefined,
@@ -143,11 +174,35 @@ function deserializeDeal(raw: SerializedDeal): Deal {
   };
 }
 
+function serializeNegotiation(neg: Negotiation): SerializedNegotiation {
+  return {
+    ...neg,
+    dealNumericId: neg.dealNumericId.toString(),
+    threshold: neg.threshold.toString(),
+    priceFormula: serializeFormula(neg.priceFormula),
+  };
+}
+
+function deserializeNegotiation(raw: SerializedNegotiation): Negotiation {
+  return {
+    ...raw,
+    dealNumericId: BigInt(raw.dealNumericId),
+    threshold: BigInt(raw.threshold),
+    priceFormula: deserializeFormula(raw.priceFormula),
+  };
+}
+
 const listeners = new Set<() => void>();
+const negListeners = new Set<() => void>();
 let cachedDeals: Deal[] | null = null;
+let cachedNegotiations: Negotiation[] | null = null;
 
 function notify() {
   listeners.forEach((cb) => cb());
+}
+
+function notifyNegotiations() {
+  negListeners.forEach((cb) => cb());
 }
 
 function nowSeconds(): number {
@@ -173,7 +228,7 @@ function readStore(): Deal[] {
       cachedDeals = parsed.map(deserializeDeal);
       return cachedDeals;
     } catch {
-      // Si el almacenamiento local quedó corrupto, regeneramos semilla limpia.
+      // Regeneramos semilla limpia si el almacenamiento local quedó corrupto.
     }
   }
 
@@ -193,6 +248,39 @@ function writeStore(deals: Deal[]) {
   notify();
 }
 
+function readNegStore(): Negotiation[] {
+  if (typeof window === "undefined") {
+    return createSeedNegotiations(Math.floor(Date.now() / 1000));
+  }
+  if (cachedNegotiations) return cachedNegotiations;
+
+  const raw = window.localStorage.getItem(NEG_STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as SerializedNegotiation[];
+      cachedNegotiations = parsed.map(deserializeNegotiation);
+      return cachedNegotiations;
+    } catch {
+      // Regeneramos semilla limpia si quedó corrupto.
+    }
+  }
+
+  const seeded = createSeedNegotiations(nowSeconds());
+  writeNegStore(seeded);
+  return seeded;
+}
+
+function writeNegStore(negotiations: Negotiation[]) {
+  cachedNegotiations = negotiations;
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(
+      NEG_STORAGE_KEY,
+      JSON.stringify(negotiations.map(serializeNegotiation))
+    );
+  }
+  notifyNegotiations();
+}
+
 export function subscribeDeals(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -202,9 +290,21 @@ export function getDealsSnapshot(): Deal[] {
   return readStore();
 }
 
+export function subscribeNegotiations(listener: () => void): () => void {
+  negListeners.add(listener);
+  return () => negListeners.delete(listener);
+}
+
+export function getNegotiationsSnapshot(): Negotiation[] {
+  return readNegStore();
+}
+
 export function resetMockDeals(): Deal[] {
-  const seeded = createSeedDeals(nowSeconds());
+  const now = nowSeconds();
+  const seeded = createSeedDeals(now);
+  const seededNegs = createSeedNegotiations(now);
   writeStore(seeded);
+  writeNegStore(seededNegs);
   return seeded;
 }
 
@@ -221,11 +321,24 @@ function applyLazyClose(deal: Deal, nowSec: number): Deal {
   };
 }
 
-/**
- * Implementación mock de NovateClient.
- * Cuando exista `web/app/generated/novate` (Codama), solo se reemplaza este módulo
- * manteniendo exactamente la misma interfaz `NovateClient`.
- */
+function validateMetadataFields(fields: {
+  description: string;
+  category: number;
+  imageUrl: string;
+}) {
+  if (utf8ByteLength(fields.description) > 200) {
+    throw new Error("DescriptionTooLong: La descripción supera los 200 bytes.");
+  }
+  if (!isValidCategory(fields.category)) {
+    throw new Error("InvalidCategory: Categoría inválida.");
+  }
+  if (utf8ByteLength(fields.imageUrl) > 200) {
+    throw new Error(
+      "ImageUrlTooLong: El link de la imagen supera los 200 bytes."
+    );
+  }
+}
+
 export const novateMockClient: NovateClient = {
   async listDeals() {
     return [...readStore()].sort((a, b) => b.createdAt - a.createdAt);
@@ -238,6 +351,9 @@ export const novateMockClient: NovateClient = {
   async createDeal(input: CreateDealInput, devAddress: string) {
     const name = input.productName.trim();
     const url = input.productUrl.trim();
+    const description = input.description.trim();
+    const imageUrl = input.imageUrl.trim();
+
     if (!name || utf8ByteLength(name) > 32) {
       throw new Error(
         "El nombre del producto es obligatorio y debe tener hasta 32 bytes."
@@ -245,34 +361,17 @@ export const novateMockClient: NovateClient = {
     }
     if (!url || utf8ByteLength(url) > 128) {
       throw new Error(
-        "La URL del producto es obligatoria y debe tener hasta 128 bytes."
+        "El link del producto es obligatorio y debe tener hasta 128 bytes."
       );
     }
-    if (input.splitDevBps < 0 || input.splitDevBps > 10_000) {
-      throw new Error("El reparto para el dev debe estar entre 0% y 100%.");
-    }
-    if (input.threshold <= 0n) {
-      throw new Error("La meta por período debe ser mayor a 0 USDC.");
-    }
-    if (!Number.isInteger(input.requiredStreak) || input.requiredStreak < 1) {
-      throw new Error(
-        "La cantidad de períodos seguidos debe ser al menos 1."
-      );
-    }
-    if (!Number.isInteger(input.periodSecs) || input.periodSecs <= 0) {
-      throw new Error("La duración del período debe ser mayor a 0 segundos.");
-    }
-    if (
-      !Number.isInteger(input.inactivitySecs) ||
-      input.inactivitySecs <= 0
-    ) {
-      throw new Error(
-        "El plazo máximo sin ventas debe ser mayor a 0 segundos."
-      );
-    }
-    const formulaError = validatePriceFormula(input.priceFormula);
-    if (formulaError) {
-      throw new Error(formulaError);
+    validateMetadataFields({
+      description,
+      category: input.category,
+      imageUrl,
+    });
+    const termsErr = validateNegotiableTerms(input);
+    if (termsErr) {
+      throw new Error(termsErr);
     }
 
     const nowSec = nowSeconds();
@@ -291,6 +390,10 @@ export const novateMockClient: NovateClient = {
       dealId: nextDealNum,
       productName: name,
       productUrl: url,
+      description,
+      category: input.category,
+      imageUrl,
+      termsVersion: 1,
       dev: devAddress,
       operator: null,
       treasury: PLATFORM_TREASURY,
@@ -325,7 +428,7 @@ export const novateMockClient: NovateClient = {
           type: "created",
           actor: devAddress,
           signature,
-          note: "Acuerdo creado con reglas inmutables",
+          note: "Project published",
         },
       ],
     };
@@ -334,7 +437,91 @@ export const novateMockClient: NovateClient = {
     return { deal: newDeal, signature };
   },
 
-  async acceptDeal(id: string, operatorAddress: string) {
+  async updateTerms(id: string, input: UpdateTermsInput, devAddress: string) {
+    const deals = readStore();
+    const target = deals.find((d) => d.id === id);
+    if (!target) {
+      throw new Error("No se encontró el acuerdo.");
+    }
+    if (target.dev !== devAddress) {
+      throw new Error("NotAParty: Solo el dev dueño puede editar la publicación.");
+    }
+    if (target.status !== "Open") {
+      throw new Error("DealNotOpen: Solo se puede editar un acuerdo Abierto.");
+    }
+
+    const description =
+      input.description !== undefined
+        ? input.description.trim()
+        : target.description;
+    const category =
+      input.category !== undefined ? input.category : target.category;
+    const imageUrl =
+      input.imageUrl !== undefined ? input.imageUrl.trim() : target.imageUrl;
+
+    validateMetadataFields({ description, category, imageUrl });
+    const termsErr = validateNegotiableTerms(input);
+    if (termsErr) {
+      throw new Error(termsErr);
+    }
+
+    const nowSec = nowSeconds();
+    const signature = fakeSignature("UpdateTerms");
+    const nextVersion = target.termsVersion + 1;
+    const updated: Deal = {
+      ...target,
+      description,
+      category,
+      imageUrl,
+      splitDevBps: input.splitDevBps,
+      threshold: input.threshold,
+      requiredStreak: input.requiredStreak,
+      periodSecs: input.periodSecs,
+      inactivitySecs: input.inactivitySecs,
+      priceFormula: input.priceFormula,
+      termsVersion: nextVersion,
+      events: [
+        ...target.events,
+        {
+          id: `ev-${target.dealId.toString()}-${target.events.length + 1}`,
+          timestamp: nowSec,
+          type: "terms_updated",
+          actor: devAddress,
+          signature,
+          note: `Terms updated to v${nextVersion}`,
+        },
+      ],
+    };
+
+    writeStore(deals.map((d) => (d.id === id ? updated : d)));
+    return { deal: updated, signature };
+  },
+
+  async closeDeal(id: string, devAddress: string) {
+    const deals = readStore();
+    const target = deals.find((d) => d.id === id);
+    if (!target) {
+      throw new Error("No se encontró el acuerdo.");
+    }
+    if (target.dev !== devAddress) {
+      throw new Error("NotAParty: Solo el dev puede despublicar este acuerdo.");
+    }
+    if (target.status !== "Open") {
+      throw new Error(
+        "DealNotOpen: Solo se puede despublicar un acuerdo Abierto."
+      );
+    }
+
+    const signature = fakeSignature("CloseDeal");
+    writeStore(deals.filter((d) => d.id !== id));
+    return { signature };
+  },
+
+  async acceptDeal(
+    id: string,
+    operatorAddress: string,
+    expectedVersion: number
+  ) {
     const deals = readStore();
     const target = deals.find((d) => d.id === id);
     if (!target) {
@@ -342,11 +529,18 @@ export const novateMockClient: NovateClient = {
     }
     if (target.status !== "Open") {
       throw new Error(
-        "Este acuerdo ya fue aceptado o cerrado y no admite un nuevo operador."
+        "DealNotOpen: Este acuerdo ya fue aceptado o cerrado y no admite un nuevo operador."
       );
     }
     if (target.dev === operatorAddress) {
-      throw new Error("El operador tiene que ser una wallet distinta del dev.");
+      throw new Error(
+        "SelfAccept: El operador tiene que ser una wallet distinta del dev."
+      );
+    }
+    if (target.termsVersion !== expectedVersion) {
+      throw new Error(
+        "TermsChanged: El dev actualizó las condiciones mientras revisabas. Revisá la nueva versión antes de firmar."
+      );
     }
 
     const nowSec = nowSeconds();
@@ -356,6 +550,7 @@ export const novateMockClient: NovateClient = {
       operator: operatorAddress,
       status: "Active",
       acceptedAt: nowSec,
+      lastPaymentAt: nowSec,
       events: [
         ...target.events,
         {
@@ -364,7 +559,7 @@ export const novateMockClient: NovateClient = {
           type: "accepted",
           actor: operatorAddress,
           signature,
-          note: "Licencia de operación asignada",
+          note: `Signed published terms v${target.termsVersion}`,
         },
       ],
     };
@@ -395,13 +590,14 @@ export const novateMockClient: NovateClient = {
       afterLazyClose.platformFeeBps,
       afterLazyClose.splitDevBps
     );
-    // Compra forzosa: con la compra habilitada, la parte del operador paga el precio.
     let forcedComplete = false;
     if (afterLazyClose.buyoutUnlocked) {
       const calc = calculateBuyout(afterLazyClose, afterLazyClose.monthlyRevenue);
       if (calc.ok) {
         const redirected =
-          split.operator < calc.breakdown.price ? split.operator : calc.breakdown.price;
+          split.operator < calc.breakdown.price
+            ? split.operator
+            : calc.breakdown.price;
         split.operator -= redirected;
         split.dev += redirected;
         afterLazyClose.buyoutPaid += redirected;
@@ -488,7 +684,7 @@ export const novateMockClient: NovateClient = {
           fee: buyout.fee,
           devShare: buyout.devReceives,
           signature,
-          note: "Compra ejecutada: el operador queda como dueño y termina la intervención de Novate",
+          note: "Buyout completed",
         },
       ],
     };
@@ -510,7 +706,9 @@ export const novateMockClient: NovateClient = {
     const nowSec = nowSeconds();
     const projected = projectDealState(target, nowSec);
     if (projected.buyoutUnlocked) {
-      throw new Error("La compra ya está habilitada: el acuerdo no se puede revertir.");
+      throw new Error(
+        "La compra ya está habilitada: el acuerdo no se puede revertir."
+      );
     }
     if (!projected.canRevert) {
       throw new Error(
@@ -531,12 +729,203 @@ export const novateMockClient: NovateClient = {
           type: "reverted",
           actor: callerAddress,
           signature,
-          note: "Reversión por falta de ventas: el operador pierde la licencia",
+          note: "Reverted due to inactivity",
         },
       ],
     };
 
     writeStore(deals.map((d) => (d.id === id ? updated : d)));
     return { deal: updated, signature };
+  },
+
+  async listNegotiationsForWallet(walletAddress: string) {
+    return readNegStore()
+      .filter((n) => n.dev === walletAddress || n.operator === walletAddress)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+
+  async getNegotiation(dealId: string, operatorAddress: string) {
+    return (
+      readNegStore().find(
+        (n) => n.dealId === dealId && n.operator === operatorAddress
+      ) ?? null
+    );
+  },
+
+  async openNegotiation(
+    dealId: string,
+    terms: NegotiableTerms,
+    operatorAddress: string
+  ) {
+    const deals = readStore();
+    const target = deals.find((d) => d.id === dealId);
+    if (!target) {
+      throw new Error("DealNotOpen: No se encontró el acuerdo.");
+    }
+    if (target.status !== "Open") {
+      throw new Error(
+        "DealNotOpen: Solo se puede negociar un acuerdo Abierto."
+      );
+    }
+    if (target.dev === operatorAddress) {
+      throw new Error(
+        "SelfAccept: El dev no puede abrir una negociación consigo mismo."
+      );
+    }
+
+    const negs = readNegStore();
+    const existing = negs.find(
+      (n) => n.dealId === dealId && n.operator === operatorAddress
+    );
+    if (existing) {
+      throw new Error(
+        "Ya existe una negociación abierta tuya para este proyecto."
+      );
+    }
+
+    const termsErr = validateNegotiableTerms(terms);
+    if (termsErr) {
+      throw new Error(termsErr);
+    }
+
+    const nowSec = nowSeconds();
+    const neg: Negotiation = {
+      id: `neg-${target.dealId.toString()}-${operatorAddress}`,
+      dealId: target.id,
+      dealNumericId: target.dealId,
+      dev: target.dev,
+      operator: operatorAddress,
+      splitDevBps: terms.splitDevBps,
+      threshold: terms.threshold,
+      requiredStreak: terms.requiredStreak,
+      periodSecs: terms.periodSecs,
+      inactivitySecs: terms.inactivitySecs,
+      priceFormula: terms.priceFormula,
+      lastOfferBy: "Operator",
+      createdAt: nowSec,
+      updatedAt: nowSec,
+    };
+
+    writeNegStore([neg, ...negs]);
+    return { negotiation: neg, signature: fakeSignature("OpenNeg") };
+  },
+
+  async counterOffer(
+    negotiationId: string,
+    terms: NegotiableTerms,
+    callerAddress: string
+  ) {
+    const negs = readNegStore();
+    const target = negs.find((n) => n.id === negotiationId);
+    if (!target) {
+      throw new Error("No se encontró la negociación.");
+    }
+    if (callerAddress !== target.dev && callerAddress !== target.operator) {
+      throw new Error("NotAParty: No sos parte de esta negociación.");
+    }
+
+    const deals = readStore();
+    const deal = deals.find((d) => d.id === target.dealId);
+    if (!deal || deal.status !== "Open") {
+      throw new Error("DealNotOpen: La publicación ya no está Abierta.");
+    }
+
+    const callerRole = callerAddress === target.dev ? "Dev" : "Operator";
+    if (callerRole === target.lastOfferBy) {
+      throw new Error(
+        "NotYourTurn: Esperá la respuesta de la otra parte antes de ofertar de nuevo."
+      );
+    }
+
+    const termsErr = validateNegotiableTerms(terms);
+    if (termsErr) {
+      throw new Error(termsErr);
+    }
+
+    const updated: Negotiation = {
+      ...target,
+      splitDevBps: terms.splitDevBps,
+      threshold: terms.threshold,
+      requiredStreak: terms.requiredStreak,
+      periodSecs: terms.periodSecs,
+      inactivitySecs: terms.inactivitySecs,
+      priceFormula: terms.priceFormula,
+      lastOfferBy: callerRole,
+      updatedAt: nowSeconds(),
+    };
+
+    writeNegStore(negs.map((n) => (n.id === negotiationId ? updated : n)));
+    return { negotiation: updated, signature: fakeSignature("Counter") };
+  },
+
+  async acceptNegotiation(negotiationId: string, callerAddress: string) {
+    const negs = readNegStore();
+    const target = negs.find((n) => n.id === negotiationId);
+    if (!target) {
+      throw new Error("No se encontró la negociación.");
+    }
+    if (callerAddress !== target.dev && callerAddress !== target.operator) {
+      throw new Error("NotAParty: No sos parte de esta negociación.");
+    }
+
+    const callerRole = callerAddress === target.dev ? "Dev" : "Operator";
+    if (callerRole === target.lastOfferBy) {
+      throw new Error(
+        "NotYourTurn: No podés aceptar tu propia oferta; esperá a la otra parte."
+      );
+    }
+
+    const deals = readStore();
+    const deal = deals.find((d) => d.id === target.dealId);
+    if (!deal || deal.status !== "Open") {
+      throw new Error(
+        "DealNotOpen: El acuerdo ya no está Abierto. Cerrá la negociación."
+      );
+    }
+
+    const nowSec = nowSeconds();
+    const signature = fakeSignature("AcceptNeg");
+    const updatedDeal: Deal = {
+      ...deal,
+      operator: target.operator,
+      status: "Active",
+      splitDevBps: target.splitDevBps,
+      threshold: target.threshold,
+      requiredStreak: target.requiredStreak,
+      periodSecs: target.periodSecs,
+      inactivitySecs: target.inactivitySecs,
+      priceFormula: target.priceFormula,
+      acceptedAt: nowSec,
+      lastPaymentAt: nowSec,
+      events: [
+        ...deal.events,
+        {
+          id: `ev-${deal.dealId.toString()}-${deal.events.length + 1}`,
+          timestamp: nowSec,
+          type: "accepted",
+          actor: callerAddress,
+          signature,
+          note: "Accepted via private negotiation",
+        },
+      ],
+    };
+
+    writeStore(deals.map((d) => (d.id === deal.id ? updatedDeal : d)));
+    writeNegStore(negs.filter((n) => n.id !== negotiationId));
+    return { deal: updatedDeal, signature };
+  },
+
+  async closeNegotiation(negotiationId: string, callerAddress: string) {
+    const negs = readNegStore();
+    const target = negs.find((n) => n.id === negotiationId);
+    if (!target) {
+      throw new Error("No se encontró la negociación.");
+    }
+    if (callerAddress !== target.dev && callerAddress !== target.operator) {
+      throw new Error("NotAParty: No sos parte de esta negociación.");
+    }
+
+    writeNegStore(negs.filter((n) => n.id !== negotiationId));
+    return { signature: fakeSignature("CloseNeg") };
   },
 };

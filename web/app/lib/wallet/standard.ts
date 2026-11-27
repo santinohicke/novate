@@ -9,6 +9,8 @@ import {
 import {
   SolanaSignTransaction,
   SolanaSignAndSendTransaction,
+  SolanaSignMessage,
+  type SolanaSignMessageFeature,
   type SolanaSignTransactionFeature,
   type SolanaSignAndSendTransactionFeature,
 } from "@solana/wallet-standard-features";
@@ -92,6 +94,19 @@ function createConnector(wallet: StandardWallet): WalletConnector {
               return new Uint8Array(result.signature);
             }
           : undefined,
+        signMessage:
+          SolanaSignMessage in wallet.features
+            ? async (message: Uint8Array) => {
+                const feature = wallet.features[
+                  SolanaSignMessage
+                ] as SolanaSignMessageFeature[typeof SolanaSignMessage];
+                const [result] = await feature.signMessage({
+                  account,
+                  message,
+                });
+                return new Uint8Array(result.signature);
+              }
+            : undefined,
       };
 
       return session;

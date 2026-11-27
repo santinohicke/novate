@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated Codama files:
     "app/generated/**",
+    // Estado local de wrangler:
+    ".wrangler/**",
   ]),
 ]);
 
