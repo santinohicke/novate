@@ -1,0 +1,19 @@
+{
+  "name": "novate-scripts",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Scripts de demo de Novate: USDC de prueba, fondeo de wallets y ciclo completo contra devnet o localnet.",
+  "scripts": {
+    "setup": "tsx setup.ts",
+    "demo": "tsx demo.ts"
+  },
+  "dependencies": {
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.5.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}
