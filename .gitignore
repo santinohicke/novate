@@ -1,0 +1,21 @@
+# Secrets and keypairs
+.env
+.env.*
+!.env.example
+*-keypair.json
+**/keys/
+id.json
+wallets/
+
+# Build
+node_modules/
+target/
+.anchor/
+test-ledger/
+.surfpool/
+.next/
+out/
+dist/
+*.tsbuildinfo
+.DS_Store
+.vercel
