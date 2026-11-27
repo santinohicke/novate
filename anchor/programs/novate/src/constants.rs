@@ -11,3 +11,8 @@ pub const DEAL_SEED: &[u8] = b"deal";
 pub const MAX_NAME_LEN: usize = 32;
 pub const MAX_URL_LEN: usize = 128;
 pub const MAX_TIERS: usize = 5;
+pub const NEGOTIATION_SEED: &[u8] = b"negotiation";
+pub const MAX_DESCRIPTION_LEN: usize = 200;
+pub const MAX_IMAGE_URL_LEN: usize = 200;
+/// Categorías válidas: 0 Web/SaaS, 1 App móvil, 2 Extensión, 3 Bot, 4 API, 5 Otro.
+pub const CATEGORY_COUNT: u8 = 6;

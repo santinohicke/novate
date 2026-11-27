@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::Mint;
 
-use crate::{constants::*, errors::NovateError, math::validate_tiers, state::*};
+use crate::{constants::*, errors::NovateError, state::*};
 
 #[derive(Accounts)]
 #[instruction(deal_id: u64)]
@@ -21,31 +21,14 @@ pub struct CreateDeal<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn validate_price(price: &PriceFormula) -> Result<()> {
-    match price {
-        PriceFormula::Fixed { price } => require!(*price > 0, NovateError::ZeroPrice),
-        PriceFormula::Multiple { multiplier } => {
-            require!(*multiplier >= 1, NovateError::InvalidPriceFormula);
-        }
-        PriceFormula::Tiered { tiers } => {
-            validate_tiers(tiers)?;
-            require!(tiers.iter().all(|t| t.price > 0), NovateError::ZeroPrice);
-        }
-    }
-    Ok(())
-}
-
 pub fn handle_create_deal(ctx: Context<CreateDeal>, deal_id: u64, args: CreateDealArgs) -> Result<()> {
     require!(args.name.len() <= MAX_NAME_LEN, NovateError::NameTooLong);
     require!(args.url.len() <= MAX_URL_LEN, NovateError::UrlTooLong);
-    require!(
-        args.split_dev_bps as u64 <= BPS_DENOMINATOR,
-        NovateError::InvalidSplit
-    );
-    require!(args.required_streak >= 1, NovateError::InvalidStreak);
-    require!(args.period_secs > 0, NovateError::InvalidPeriod);
-    require!(args.inactivity_secs > 0, NovateError::InvalidInactivity);
-    validate_price(&args.price)?;
+    validate_description(&args.description)?;
+    validate_category(args.category)?;
+    validate_image_url(&args.image_url)?;
+    let terms = args.terms();
+    terms.validate()?;
 
     let deal = &mut ctx.accounts.deal;
     deal.dev = ctx.accounts.dev.key();
@@ -57,13 +40,12 @@ pub fn handle_create_deal(ctx: Context<CreateDeal>, deal_id: u64, args: CreateDe
     deal.status = DealStatus::Open;
     deal.name = args.name;
     deal.url = args.url;
+    deal.description = args.description;
+    deal.category = args.category;
+    deal.image_url = args.image_url;
+    deal.terms_version = 1;
     deal.fee_bps = PLATFORM_FEE_BPS;
-    deal.split_dev_bps = args.split_dev_bps;
-    deal.threshold = args.threshold;
-    deal.required_streak = args.required_streak;
-    deal.period_secs = args.period_secs;
-    deal.inactivity_secs = args.inactivity_secs;
-    deal.price = args.price;
+    deal.set_terms(terms);
     deal.accepted_at = 0;
     deal.last_payment_at = 0;
     deal.current_period = 0;

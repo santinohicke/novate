@@ -1,9 +1,12 @@
 use anchor_lang::prelude::*;
 
 use crate::{
-    constants::{MAX_NAME_LEN, MAX_TIERS, MAX_URL_LEN},
+    constants::{
+        BPS_DENOMINATOR, CATEGORY_COUNT, MAX_DESCRIPTION_LEN, MAX_IMAGE_URL_LEN, MAX_NAME_LEN,
+        MAX_TIERS, MAX_URL_LEN,
+    },
     errors::NovateError,
-    math::buyout_price,
+    math::{buyout_price, validate_tiers},
 };
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
@@ -41,6 +44,80 @@ pub enum PriceFormula {
     },
 }
 
+/// Condiciones negociables: las que el dev publica y edita, y las que viajan en cada oferta.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, PartialEq, Eq, Debug, InitSpace)]
+pub struct Terms {
+    /// Porcentaje del neto para el dev, en puntos básicos (5000 = 50%).
+    pub split_dev_bps: u16,
+    /// Meta por período, en unidades mínimas del token.
+    pub threshold: u64,
+    /// Períodos cumplidos seguidos para habilitar la compra.
+    pub required_streak: u16,
+    pub period_secs: i64,
+    /// Plazo máximo sin ventas antes de poder revertir.
+    pub inactivity_secs: i64,
+    pub price: PriceFormula,
+}
+
+impl Terms {
+    /// Mismas validaciones al crear, editar u ofertar.
+    pub fn validate(&self) -> Result<()> {
+        require!(
+            self.split_dev_bps as u64 <= BPS_DENOMINATOR,
+            NovateError::InvalidSplit
+        );
+        require!(self.required_streak >= 1, NovateError::InvalidStreak);
+        require!(self.period_secs > 0, NovateError::InvalidPeriod);
+        require!(self.inactivity_secs > 0, NovateError::InvalidInactivity);
+        validate_price(&self.price)
+    }
+}
+
+pub fn validate_price(price: &PriceFormula) -> Result<()> {
+    match price {
+        PriceFormula::Fixed { price } => require!(*price > 0, NovateError::ZeroPrice),
+        PriceFormula::Multiple { multiplier } => {
+            require!(*multiplier >= 1, NovateError::InvalidPriceFormula);
+        }
+        PriceFormula::Tiered { tiers } => {
+            validate_tiers(tiers)?;
+            require!(tiers.iter().all(|t| t.price > 0), NovateError::ZeroPrice);
+        }
+    }
+    Ok(())
+}
+
+/// Descripción, categoría e imagen de la publicación.
+pub fn validate_description(description: &str) -> Result<()> {
+    require!(
+        description.len() <= MAX_DESCRIPTION_LEN,
+        NovateError::DescriptionTooLong
+    );
+    Ok(())
+}
+
+pub fn validate_category(category: u8) -> Result<()> {
+    require!(category < CATEGORY_COUNT, NovateError::InvalidCategory);
+    Ok(())
+}
+
+pub fn validate_image_url(image_url: &str) -> Result<()> {
+    require!(
+        image_url.len() <= MAX_IMAGE_URL_LEN,
+        NovateError::ImageUrlTooLong
+    );
+    Ok(())
+}
+
+/// Edición de la publicación: los términos siempre; descripción, categoría e imagen si vienen.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, PartialEq, Eq, Debug)]
+pub struct UpdateTermsArgs {
+    pub terms: Terms,
+    pub description: Option<String>,
+    pub category: Option<u8>,
+    pub image_url: Option<String>,
+}
+
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, PartialEq, Eq, Debug)]
 pub struct CreateDealArgs {
     pub name: String,
@@ -55,6 +132,66 @@ pub struct CreateDealArgs {
     /// Plazo máximo sin ventas antes de poder revertir.
     pub inactivity_secs: i64,
     pub price: PriceFormula,
+    /// Descripción corta (hasta 200 bytes).
+    pub description: String,
+    /// 0 Web/SaaS, 1 App móvil, 2 Extensión, 3 Bot, 4 API, 5 Otro.
+    pub category: u8,
+    /// Link de la imagen de portada (hasta 200 bytes; vacío = sin imagen).
+    pub image_url: String,
+}
+
+impl CreateDealArgs {
+    pub fn terms(&self) -> Terms {
+        Terms {
+            split_dev_bps: self.split_dev_bps,
+            threshold: self.threshold,
+            required_streak: self.required_streak,
+            period_secs: self.period_secs,
+            inactivity_secs: self.inactivity_secs,
+            price: self.price.clone(),
+        }
+    }
+}
+
+/// Quién hizo la última oferta de una negociación.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum Party {
+    Dev,
+    Operator,
+}
+
+/// Negociación privada entre un operador y el dev: PDA `["negotiation", deal, operator]`.
+/// Guarda la última oferta y quién la hizo; la otra parte la acepta o contraoferta.
+#[account]
+#[derive(InitSpace)]
+pub struct Negotiation {
+    pub deal: Pubkey,
+    /// Copia del dev del acuerdo: permite cerrar aunque el acuerdo ya no exista.
+    pub dev: Pubkey,
+    pub operator: Pubkey,
+    pub terms: Terms,
+    pub last_offer_by: Party,
+    pub bump: u8,
+}
+
+impl Negotiation {
+    /// Qué parte es `key`; otra wallet -> `NotAParty`.
+    pub fn party_of(&self, key: &Pubkey) -> Result<Party> {
+        if *key == self.dev {
+            Ok(Party::Dev)
+        } else if *key == self.operator {
+            Ok(Party::Operator)
+        } else {
+            err!(NovateError::NotAParty)
+        }
+    }
+
+    /// La parte que firma tiene que ser la que NO hizo la última oferta.
+    pub fn require_turn(&self, key: &Pubkey) -> Result<Party> {
+        let party = self.party_of(key)?;
+        require!(party != self.last_offer_by, NovateError::NotYourTurn);
+        Ok(party)
+    }
 }
 
 #[account]
@@ -70,10 +207,18 @@ pub struct Deal {
     pub status: DealStatus,
     #[max_len(MAX_NAME_LEN)]
     pub name: String,
+    /// Link del producto.
     #[max_len(MAX_URL_LEN)]
     pub url: String,
+    #[max_len(MAX_DESCRIPTION_LEN)]
+    pub description: String,
+    pub category: u8,
+    #[max_len(MAX_IMAGE_URL_LEN)]
+    pub image_url: String,
+    /// Versión de las condiciones publicadas: empieza en 1 y sube en cada edición.
+    pub terms_version: u32,
 
-    // Reglas (fijas desde la creación).
+    // Reglas: editables mientras está Abierto; fijas desde que se acepta.
     pub fee_bps: u16,
     pub split_dev_bps: u16,
     pub threshold: u64,
@@ -113,6 +258,24 @@ pub struct Deal {
 }
 
 impl Deal {
+    /// Reemplaza los términos negociables (solo mientras está Abierto).
+    pub fn set_terms(&mut self, terms: Terms) {
+        self.split_dev_bps = terms.split_dev_bps;
+        self.threshold = terms.threshold;
+        self.required_streak = terms.required_streak;
+        self.period_secs = terms.period_secs;
+        self.inactivity_secs = terms.inactivity_secs;
+        self.price = terms.price;
+    }
+
+    /// El operador queda como titular y el acuerdo pasa a Activo.
+    pub fn activate(&mut self, operator: Pubkey, now: i64) {
+        self.operator = operator;
+        self.status = DealStatus::Active;
+        self.accepted_at = now;
+        self.last_payment_at = now;
+    }
+
     /// Cierra perezosamente los períodos vencidos hasta `now` (P9): el primero con lo facturado
     /// acumulado; si hubo más, están vacíos y cuentan como no cumplidos.
     pub fn close_periods(&mut self, now: i64) -> Result<()> {
