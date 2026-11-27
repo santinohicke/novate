@@ -3,92 +3,309 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #0a0a0a;
-  --primary: #171717;
-  --primary-foreground: #fafafa;
-  --muted: #737373;
-  --muted-foreground: #737373;
-  --card: #ffffff;
-  --card-foreground: #0a0a0a;
-  --popover: #ffffff;
-  --popover-foreground: #0a0a0a;
-  --border: #e5e5e5;
-  --border-low: #f5f5f5;
-  --input: #e5e5e5;
-  --accent: #f5f5f5;
-  --accent-foreground: #171717;
-  --cream: #f5f5f5;
-  --destructive: #ef4444;
-  --destructive-foreground: #ef4444;
-  --ring: #a3a3a3;
-  --radius: 0.625rem;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #171717;
+  /* Claro cálido (fuente de verdad: diseno.md) */
+  --background: #FBF8F3;
+  --foreground: #16150F;
+  --card: #FFFFFF;
+  --card-foreground: #16150F;
+  --popover: #FFFFFF;
+  --popover-foreground: #16150F;
+  --surface: #F4EFE6;
+  --surface-hover: #EBE4D7;
+  --muted-foreground: #5C5A52;
+  --border: #ECE6DC;
+  --border-strong: #D6CEC0;
+  --accent: #C6F24E;
+  --accent-foreground: #16150F;
+  --accent-ink: #3F6212;
+  --accent-soft: #ECFCCB;
+  --ring: #3F6212;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+
+  /* Glow del hero (lima #D9F99D 35% + durazno #FED7AA 25%, muy difuso) */
+  --glow: radial-gradient(
+      ellipse 65% 50% at 24% 8%,
+      rgb(217 249 157 / 0.35),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 45% at 78% 12%,
+      rgb(254 215 170 / 0.25),
+      transparent 70%
+    );
+
+  /* Header en burbuja */
+  --header-glass: rgb(255 255 255 / 0.9);
+  --shadow-card-hover: 0 1px 2px rgb(22 21 15 / 0.06),
+    0 12px 24px rgb(22 21 15 / 0.08);
+  --shadow-bubble: 0 1px 2px rgb(22 21 15 / 0.06),
+    0 10px 28px rgb(22 21 15 / 0.08);
+  --shadow-popover: 0 2px 4px rgb(22 21 15 / 0.06),
+    0 14px 32px rgb(22 21 15 / 0.12);
+
+  /* Chips de estado (un tono por estado, >= 4.5:1) */
+  --status-open-bg: #E0F2FE;
+  --status-open-border: #BAE6FD;
+  --status-open-fg: #0369A1;
+
+  --status-active-bg: #ECFCCB;
+  --status-active-border: #BEF264;
+  --status-active-fg: #3F6212;
+
+  --status-bought-bg: #F3E8FF;
+  --status-bought-border: #D8B4FE;
+  --status-bought-fg: #6B21A8;
+
+  --status-reverted-bg: #F1EFEA;
+  --status-reverted-border: #D6D1C7;
+  --status-reverted-fg: #4B4942;
+
+  --status-waiting-bg: #FEF3C7;
+  --status-waiting-border: #FCD34D;
+  --status-waiting-fg: #92400E;
+
+  --status-danger-bg: #FEE2E2;
+  --status-danger-border: #FCA5A5;
+  --status-danger-fg: #B91C1C;
+
+  /* Indicadores de red */
+  --cluster-mainnet: #16A34A;
+  --cluster-devnet: #0284C7;
+  --cluster-testnet: #D97706;
+  --cluster-localnet: #78716C;
+
+  /* Alias semánticos para superficies existentes hasta T2/T3 */
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --muted: var(--muted-foreground);
+  --cream: var(--surface);
+  --border-low: var(--border);
+  --input: var(--border-strong);
+  --secondary: var(--card);
+  --secondary-foreground: var(--foreground);
+  --radius: 1rem;
+
+  /* Tipografía */
+  --font-display: var(--font-outfit), system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 .dark {
-  --background: #0a0a0a;
-  --foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #171717;
-  --muted: #a3a3a3;
-  --muted-foreground: #737373;
-  --card: #171717;
-  --card-foreground: #fafafa;
-  --popover: #171717;
-  --popover-foreground: #fafafa;
-  --border: #262626;
-  --border-low: rgba(38, 38, 38, 0.5);
-  --input: #262626;
-  --accent: #262626;
-  --accent-foreground: #fafafa;
-  --cream: #262626;
-  --destructive: #ef4444;
-  --destructive-foreground: #ef4444;
-  --ring: #525252;
-  --secondary: #262626;
-  --secondary-foreground: #fafafa;
+  /* Oscuro (fuente de verdad: diseno.md) */
+  --background: #0E0F0C;
+  --foreground: #F4F2EC;
+  --card: #171815;
+  --card-foreground: #F4F2EC;
+  --popover: #1B1D18;
+  --popover-foreground: #F4F2EC;
+  --surface: #1F211C;
+  --surface-hover: #282B24;
+  --muted-foreground: #A3A199;
+  --border: #2A2B25;
+  --border-strong: #3C3E35;
+  --accent: #C6F24E;
+  --accent-foreground: #16150F;
+  --accent-ink: #C6F24E;
+  --accent-soft: rgb(198 242 78 / 0.14);
+  --ring: #C6F24E;
+  --destructive: #F87171;
+  --destructive-foreground: #16150F;
+
+  /* Glow del hero en oscuro (lima #BEF264 al 8%) */
+  --glow: radial-gradient(
+    ellipse 70% 50% at 50% 8%,
+    rgb(190 242 100 / 0.08),
+    transparent 70%
+  );
+
+  --header-glass: rgb(23 24 21 / 0.9);
+  /* En oscuro, borde en vez de sombra en tarjetas y burbuja */
+  --shadow-card-hover: none;
+  --shadow-bubble: none;
+  --shadow-popover: 0 12px 28px rgb(0 0 0 / 0.48);
+
+  /* Chips de estado en oscuro */
+  --status-open-bg: rgb(56 189 248 / 0.14);
+  --status-open-border: rgb(56 189 248 / 0.34);
+  --status-open-fg: #7DD3FC;
+
+  --status-active-bg: rgb(198 242 78 / 0.14);
+  --status-active-border: rgb(198 242 78 / 0.34);
+  --status-active-fg: #C6F24E;
+
+  --status-bought-bg: rgb(192 132 252 / 0.14);
+  --status-bought-border: rgb(192 132 252 / 0.34);
+  --status-bought-fg: #D8B4FE;
+
+  --status-reverted-bg: rgb(163 161 153 / 0.14);
+  --status-reverted-border: rgb(163 161 153 / 0.32);
+  --status-reverted-fg: #D4D2CA;
+
+  --status-waiting-bg: rgb(251 191 36 / 0.14);
+  --status-waiting-border: rgb(251 191 36 / 0.34);
+  --status-waiting-fg: #FCD34D;
+
+  --status-danger-bg: rgb(248 113 113 / 0.14);
+  --status-danger-border: rgb(248 113 113 / 0.34);
+  --status-danger-fg: #FCA5A5;
+
+  --cluster-mainnet: #4ADE80;
+  --cluster-devnet: #38BDF8;
+  --cluster-testnet: #FACC15;
+  --cluster-localnet: #A3A199;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
-  --color-border-low: var(--border-low);
-  --color-input: var(--input);
+  --color-border-strong: var(--border-strong);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-cream: var(--cream);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
-  --color-ring: var(--ring);
+
+  --color-status-open-bg: var(--status-open-bg);
+  --color-status-open-border: var(--status-open-border);
+  --color-status-open-fg: var(--status-open-fg);
+  --color-status-active-bg: var(--status-active-bg);
+  --color-status-active-border: var(--status-active-border);
+  --color-status-active-fg: var(--status-active-fg);
+  --color-status-bought-bg: var(--status-bought-bg);
+  --color-status-bought-border: var(--status-bought-border);
+  --color-status-bought-fg: var(--status-bought-fg);
+  --color-status-reverted-bg: var(--status-reverted-bg);
+  --color-status-reverted-border: var(--status-reverted-border);
+  --color-status-reverted-fg: var(--status-reverted-fg);
+  --color-status-waiting-bg: var(--status-waiting-bg);
+  --color-status-waiting-border: var(--status-waiting-border);
+  --color-status-waiting-fg: var(--status-waiting-fg);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-border: var(--status-danger-border);
+  --color-status-danger-fg: var(--status-danger-fg);
+
+  /* Alias semánticos */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-cream: var(--cream);
+  --color-border-low: var(--border-low);
+  --color-input: var(--input);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+
+  --font-display: var(--font-display);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --radius-md: calc(var(--radius) - 2px);
+
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
   * {
-    @apply border-border outline-transparent;
+    @apply border-border;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    caret-color: var(--accent-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+.text-hero {
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 7vw, 5.5rem);
+  line-height: 1.03;
+  letter-spacing: -0.025em;
+}
+
+.bg-hero-glow {
+  background-image: var(--glow);
+}
+
+@keyframes novate-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes novate-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-sheet-in {
+  animation: novate-sheet-in 220ms ease-out both;
+}
+
+.animate-marquee {
+  animation: novate-marquee 32s linear infinite;
+}
+
+.marquee-group:hover .animate-marquee,
+.marquee-group:focus-within .animate-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-sheet-in,
+  .animate-marquee {
+    animation: none;
   }
 }

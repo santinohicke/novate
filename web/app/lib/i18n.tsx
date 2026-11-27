@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { AppLang } from "./novate/math";
 
 const LANG_STORAGE_KEY = "novate:lang";
@@ -21,6 +21,12 @@ function getServerLangSnapshot(): AppLang {
   return "en";
 }
 
+function applyDocumentLang(lang: AppLang) {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = lang;
+  }
+}
+
 export function useLanguage(): {
   lang: AppLang;
   setLang: (lang: AppLang) => void;
@@ -35,10 +41,22 @@ export function useLanguage(): {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(LANG_STORAGE_KEY, next);
     }
+    applyDocumentLang(next);
     langListeners.forEach((cb) => cb());
   }, []);
 
   return { lang, setLang };
+}
+
+/** Sincroniza el atributo `<html lang>` con el idioma activo en cada montaje y cambio. */
+export function LanguageSync() {
+  const { lang } = useLanguage();
+
+  useEffect(() => {
+    applyDocumentLang(lang);
+  }, [lang]);
+
+  return null;
 }
 
 export function t(lang: AppLang, en: string, es: string): string {

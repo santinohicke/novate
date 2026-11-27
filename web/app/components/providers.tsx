@@ -1,16 +1,18 @@
 "use client";
 
 import { ThemeProvider } from "next-themes";
-import { Toaster } from "sonner";
 import { PropsWithChildren } from "react";
-import { ClusterProvider } from "./cluster-context";
-import { WalletProvider } from "../lib/wallet/context";
-import { SolanaClientProvider } from "../lib/solana-client-context";
+import { Toaster } from "sonner";
+import { LanguageSync } from "../lib/i18n";
 import { NovateIdentityProvider } from "../lib/novate";
+import { SolanaClientProvider } from "../lib/solana-client-context";
+import { WalletProvider } from "../lib/wallet/context";
+import { ClusterProvider } from "./cluster-context";
 
 export function Providers({ children }: PropsWithChildren) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark">
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <LanguageSync />
       <ClusterProvider>
         <SolanaClientProvider>
           <WalletProvider>

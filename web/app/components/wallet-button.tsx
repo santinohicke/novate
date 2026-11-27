@@ -1,22 +1,24 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { useWallet } from "../lib/wallet/context";
-import { useBalance } from "../lib/hooks/use-balance";
-import { lamportsToSolString } from "../lib/lamports";
+import { Check, Copy, ExternalLink, LogOut, Wallet } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { ellipsify } from "../lib/explorer";
+import { useBalance } from "../lib/hooks/use-balance";
 import { t, useLanguage } from "../lib/i18n";
+import { lamportsToSolString } from "../lib/lamports";
+import { useWallet } from "../lib/wallet/context";
 import { useCluster } from "./cluster-context";
 
 export function WalletButton() {
   const { connectors, connect, disconnect, wallet, status, error } =
     useWallet();
   const { lang } = useLanguage();
-
   const { getExplorerUrl } = useCluster();
+
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const address = wallet?.account.address;
   const balance = useBalance(address);
@@ -30,9 +32,19 @@ export function WalletButton() {
         close();
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && isOpen) {
+        close();
+        triggerRef.current?.focus();
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
 
   const handleCopy = async () => {
     if (!address) return;
@@ -45,28 +57,40 @@ export function WalletButton() {
     return (
       <div className="relative" ref={ref}>
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => (isOpen ? close() : open())}
-          className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90"
+          aria-expanded={isOpen}
+          aria-haspopup="dialog"
+          className="relative inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-foreground whitespace-nowrap touch-manipulation transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-[0.98] after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] motion-reduce:transition-none motion-reduce:active:scale-100 sm:px-4 sm:text-sm"
         >
-          {t(lang, "Connect wallet", "Conectar wallet")}
+          <Wallet size={15} strokeWidth={2} aria-hidden="true" />
+          <span>{t(lang, "Connect wallet", "Conectar wallet")}</span>
         </button>
 
         {isOpen && (
-          <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-border-low bg-card p-3 shadow-lg">
-            <p className="mb-1 text-xs font-semibold text-foreground">
+          <div
+            role="dialog"
+            aria-label={t(
+              lang,
+              "Choose a Solana wallet",
+              "Elegí una wallet de Solana"
+            )}
+            className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-[var(--shadow-popover)]"
+          >
+            <p className="font-display text-sm font-semibold text-foreground">
               {t(lang, "Choose a Solana wallet", "Elegí una wallet (Solana)")}
             </p>
-            <p className="mb-2.5 text-[11px] leading-snug text-muted">
+            <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
               {t(
                 lang,
                 "Connecting your wallet is your login — no account or password needed.",
                 "Conectar tu wallet es tu inicio de sesión: no necesitás cuenta ni contraseña."
               )}
             </p>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {connectors.length === 0 ? (
-                <p className="rounded-lg bg-cream/60 px-3 py-2 text-xs text-muted">
+                <p className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
                   {t(
                     lang,
                     "No compatible extension detected (Phantom, Solflare, Backpack). In mock mode you can use the demo roles below.",
@@ -87,14 +111,14 @@ export function WalletButton() {
                       }
                     }}
                     disabled={status === "connecting"}
-                    className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition hover:bg-cream disabled:pointer-events-none disabled:opacity-50"
+                    className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-left text-sm font-medium transition-colors duration-150 hover:border-border hover:bg-surface disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
                   >
                     {connector.icon && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={connector.icon}
                         alt=""
-                        className="h-5 w-5 rounded"
+                        className="size-5 rounded"
                       />
                     )}
                     <span>{connector.name}</span>
@@ -103,12 +127,12 @@ export function WalletButton() {
               )}
             </div>
             {status === "connecting" && (
-              <p className="mt-2 text-xs text-muted">
-                {t(lang, "Connecting...", "Conectando...")}
+              <p className="mt-2.5 text-xs text-muted-foreground">
+                {t(lang, "Connecting…", "Conectando…")}
               </p>
             )}
             {error != null && (
-              <p className="mt-2 text-xs text-destructive">
+              <p className="mt-2.5 text-xs font-medium text-status-danger-fg">
                 {error instanceof Error ? error.message : String(error)}
               </p>
             )}
@@ -121,49 +145,78 @@ export function WalletButton() {
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => (isOpen ? close() : open())}
-        className="flex cursor-pointer items-center gap-2 rounded-lg border border-border-low bg-card px-3 py-2 text-xs font-medium transition hover:bg-cream"
+        aria-expanded={isOpen}
+        aria-haspopup="dialog"
+        aria-label={t(
+          lang,
+          `Connected wallet ${ellipsify(address ?? "", 4)}`,
+          `Wallet conectada ${ellipsify(address ?? "", 4)}`
+        )}
+        className="relative inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground whitespace-nowrap touch-manipulation transition-colors duration-150 ease-out hover:bg-surface after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] motion-reduce:transition-none sm:text-sm"
       >
-        <span className="h-2 w-2 rounded-full bg-green-500" />
-        <span className="font-mono">{ellipsify(address!, 4)}</span>
+        <span
+          aria-hidden="true"
+          className="size-2 shrink-0 rounded-full bg-status-active-fg"
+        />
+        <span className="font-mono tabular-nums">
+          {ellipsify(address ?? "", 4)}
+        </span>
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-border-low bg-card p-4 shadow-lg">
+        <div
+          role="dialog"
+          aria-label={t(lang, "Wallet details", "Detalles de tu wallet")}
+          className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-popover p-4 text-popover-foreground shadow-[var(--shadow-popover)]"
+        >
           <div className="mb-3">
-            <p className="text-xs text-muted">
+            <p className="text-xs text-muted-foreground">
               {t(lang, "Balance", "Saldo")}
             </p>
-            <p className="text-lg font-bold tabular-nums">
+            <p className="font-display text-lg font-bold tabular-nums">
               {balance.lamports != null
                 ? lamportsToSolString(balance.lamports)
                 : "\u2014"}{" "}
-              <span className="text-sm font-normal text-muted">SOL</span>
+              <span className="font-sans text-sm font-normal text-muted-foreground">
+                SOL
+              </span>
             </p>
           </div>
 
-          <div className="mb-3 rounded-lg border border-border-low bg-cream/50 px-3 py-2">
-            <p className="break-all font-mono text-xs">{address}</p>
+          <div className="mb-3 rounded-xl border border-border bg-surface px-3 py-2">
+            <p className="break-all font-mono text-xs tabular-nums text-foreground">
+              {address}
+            </p>
           </div>
 
           <div className="flex gap-2">
             <button
               type="button"
               onClick={handleCopy}
-              className="flex-1 cursor-pointer rounded-lg border border-border-low bg-card px-3 py-2 text-xs font-medium transition hover:bg-cream"
+              className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-surface motion-reduce:transition-none"
             >
-              {copied
-                ? t(lang, "Copied", "Copiado")
-                : t(lang, "Copy address", "Copiar dirección")}
+              {copied ? (
+                <Check size={13} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Copy size={13} strokeWidth={2} aria-hidden="true" />
+              )}
+              <span>
+                {copied
+                  ? t(lang, "Copied", "Copiado")
+                  : t(lang, "Copy address", "Copiar dirección")}
+              </span>
             </button>
             <a
               href={getExplorerUrl(`/address/${address}`)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 rounded-lg border border-border-low bg-card px-3 py-2 text-center text-xs font-medium transition hover:bg-cream"
+              className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-xs font-medium text-foreground transition-colors duration-150 hover:bg-surface motion-reduce:transition-none"
             >
-              {t(lang, "Verify on Solana", "Verificar en Solana")}
+              <span>{t(lang, "Verify", "Verificar")}</span>
+              <ExternalLink size={13} strokeWidth={2} aria-hidden="true" />
             </a>
           </div>
 
@@ -173,9 +226,10 @@ export function WalletButton() {
               disconnect();
               close();
             }}
-            className="mt-2 w-full cursor-pointer rounded-lg border border-border-low bg-card px-3 py-2 text-xs font-medium text-destructive transition hover:bg-destructive/10"
+            className="mt-2 inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-status-danger-border bg-transparent px-3 py-2 text-xs font-semibold text-status-danger-fg transition-colors duration-150 hover:bg-status-danger-bg motion-reduce:transition-none"
           >
-            {t(lang, "Disconnect", "Desconectar")}
+            <LogOut size={13} strokeWidth={2} aria-hidden="true" />
+            <span>{t(lang, "Disconnect", "Desconectar")}</span>
           </button>
         </div>
       )}
