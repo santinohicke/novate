@@ -10,7 +10,7 @@ use instructions::*;
 use state::CreateDealArgs;
 
 // Placeholder: `anchor keys sync` lo reemplaza por la clave de target/deploy/novate-keypair.json.
-declare_id!("EXYT94DUUNccQ3epvjUori6ih1ysKJW5EN86EdBsWYCR");
+declare_id!("3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv");
 
 #[program]
 pub mod novate {

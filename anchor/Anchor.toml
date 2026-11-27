@@ -5,11 +5,11 @@ anchor_version = "1.2.1"
 resolution = true
 skip-lint = false
 
-[programs.localnet]
-novate = "11111111111111111111111111111111"
-
 [programs.devnet]
-novate = "11111111111111111111111111111111"
+novate = "3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv"
+
+[programs.localnet]
+novate = "3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv"
 
 [provider]
 cluster = "localnet"
@@ -17,3 +17,5 @@ wallet = "~/.config/solana/id.json"
 
 [scripts]
 test = "cargo test -p novate"
+
+[hooks]
