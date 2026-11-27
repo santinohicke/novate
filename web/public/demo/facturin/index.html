@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Facturín API · Proyecto de ejemplo · Novate</title>
+<style>
+  :root { color-scheme: light dark; --bg:#FBF8F3; --fg:#16150F; --muted:#5C5A52; --card:#FFFFFF; --border:#ECE6DC; --ink:#3F6212; --accent:#C6F24E; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0E0F0C; --fg:#F4F2EC; --muted:#A3A199; --card:#171815; --border:#2A2B25; --ink:#C6F24E; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }
+  .notice { border:1px solid var(--border); background:var(--card); border-radius:16px; padding:14px 16px; color:var(--muted); font-size:15px; }
+  .notice strong { color:var(--fg); }
+  .cover { width:100%; aspect-ratio:16/9; border-radius:16px; background:var(--border); object-fit:cover; display:block; margin:24px 0; }
+  h1 { font-size: clamp(2.25rem, 7vw, 3.5rem); line-height:1.05; letter-spacing:-0.025em; margin:8px 0 12px; }
+  .chip { display:inline-block; border:1px solid var(--border); border-radius:999px; padding:2px 12px; font-size:14px; color:var(--muted); }
+  p.lead { font-size:18px; margin: 0 0 8px; }
+  p.en { color:var(--muted); }
+  a.back { display:inline-flex; align-items:center; min-height:44px; margin-top:24px; padding:0 20px; border-radius:999px; background:var(--accent); color:#16150F; font-weight:600; text-decoration:none; }
+  a.back:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="notice"><strong>Proyecto ficticio de ejemplo.</strong> No es un producto real: lo creamos para mostrar cómo funciona Novate en la demo de la Dev3pack Global Hackathon (devnet, USDC de prueba).<br><span lang="en">Fictional demo project, created to showcase Novate. Not a real product.</span></p>
+  <img class="cover" src="/demo/img/facturin.webp" alt="Portada de Facturín API" width="1280" height="720" onerror="this.removeAttribute('src')">
+  <span class="chip">API</span>
+  <h1>Facturín API</h1>
+  <p class="lead">API REST simple para emitir facturas electrónicas argentinas desde cualquier app: un endpoint, sandbox incluido y documentación en español e inglés.</p>
+  <p class="en" lang="en">Simple REST API to issue Argentine e-invoices from any app: one endpoint, sandbox included, docs in Spanish and English.</p>
+  <a class="back" href="https://novate.pages.dev/explorar">Ver en Novate</a>
+</main>
+</body>
+</html>

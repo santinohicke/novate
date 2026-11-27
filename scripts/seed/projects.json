@@ -1,0 +1,143 @@
+[
+  {
+    "slug": "tex-ai",
+    "real": true,
+    "name": "Tex AI",
+    "url": "https://tex-ai-app.pages.dev",
+    "category": 0,
+    "description": "AI assistant for personal finances and daily ops. Live with a guest mode, not monetized yet. Looking for an operator to turn it into a paid product.",
+    "split_dev_bps": 5000,
+    "threshold": 100000000,
+    "required_streak": 3,
+    "period_secs": 2592000,
+    "inactivity_secs": 3888000,
+    "price": {
+      "Multiple": {
+        "multiplier": 12
+      }
+    },
+    "image_url": "https://novate.pages.dev/demo/img/tex-ai.webp"
+  },
+  {
+    "slug": "consorcito",
+    "real": false,
+    "name": "Consorcito",
+    "url": "https://novate.pages.dev/demo/consorcito/",
+    "category": 0,
+    "description": "Demo project. Expense splitting and payment tracking for small apartment buildings: monthly notices, receipts and late-fee reminders.",
+    "split_dev_bps": 4000,
+    "threshold": 150000000,
+    "required_streak": 3,
+    "period_secs": 2592000,
+    "inactivity_secs": 3888000,
+    "price": {
+      "Tiered": {
+        "tiers": [
+          {
+            "min": 0,
+            "max": 200000000,
+            "price": 1200000000
+          },
+          {
+            "min": 200000000,
+            "max": 1000000000000000,
+            "price": 3000000000
+          }
+        ]
+      }
+    },
+    "image_url": "https://novate.pages.dev/demo/img/consorcito.webp"
+  },
+  {
+    "slug": "dolarin",
+    "real": false,
+    "name": "Dolarín Bot",
+    "url": "https://novate.pages.dev/demo/dolarin/",
+    "category": 3,
+    "description": "Demo project. Telegram bot with USD/ARS and stablecoin rate alerts: set a target price and get pinged when it hits.",
+    "split_dev_bps": 5000,
+    "threshold": 50000000,
+    "required_streak": 3,
+    "period_secs": 2592000,
+    "inactivity_secs": 3888000,
+    "price": {
+      "Fixed": {
+        "price": 600000000
+      }
+    },
+    "image_url": "https://novate.pages.dev/demo/img/dolarin.webp"
+  },
+  {
+    "slug": "turnito",
+    "real": false,
+    "name": "Turnito",
+    "url": "https://novate.pages.dev/demo/turnito/",
+    "category": 1,
+    "description": "Demo project. Booking app for neighborhood barbershops and salons: online slots, reminders by WhatsApp and no-show tracking.",
+    "split_dev_bps": 5000,
+    "threshold": 200000000,
+    "required_streak": 3,
+    "period_secs": 2592000,
+    "inactivity_secs": 3888000,
+    "price": {
+      "Tiered": {
+        "tiers": [
+          {
+            "min": 0,
+            "max": 300000000,
+            "price": 1500000000
+          },
+          {
+            "min": 300000000,
+            "max": 1000000000,
+            "price": 4000000000
+          },
+          {
+            "min": 1000000000,
+            "max": 1000000000000000,
+            "price": 9000000000
+          }
+        ]
+      }
+    },
+    "image_url": "https://novate.pages.dev/demo/img/turnito.webp"
+  },
+  {
+    "slug": "compara-plus",
+    "real": false,
+    "name": "Compará+",
+    "url": "https://novate.pages.dev/demo/compara-plus/",
+    "category": 2,
+    "description": "Demo project. Chrome extension that compares prices across Argentine online stores while you browse and flags fake discounts.",
+    "split_dev_bps": 6000,
+    "threshold": 80000000,
+    "required_streak": 4,
+    "period_secs": 2592000,
+    "inactivity_secs": 3888000,
+    "price": {
+      "Fixed": {
+        "price": 900000000
+      }
+    },
+    "image_url": "https://novate.pages.dev/demo/img/compara-plus.webp"
+  },
+  {
+    "slug": "facturin",
+    "real": false,
+    "name": "Facturín API",
+    "url": "https://novate.pages.dev/demo/facturin/",
+    "category": 4,
+    "description": "Demo project. Simple REST API to issue Argentine e-invoices from any app: one endpoint, sandbox included, docs in Spanish and English.",
+    "split_dev_bps": 5000,
+    "threshold": 300000000,
+    "required_streak": 3,
+    "period_secs": 2592000,
+    "inactivity_secs": 3888000,
+    "price": {
+      "Multiple": {
+        "multiplier": 10
+      }
+    },
+    "image_url": "https://novate.pages.dev/demo/img/facturin.webp"
+  }
+]
