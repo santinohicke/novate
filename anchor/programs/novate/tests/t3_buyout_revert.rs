@@ -52,6 +52,9 @@ fn ca3_periodo_bajo_la_meta_corta_la_racha() {
     env.period_with(&deal, 9 * USDC); // bajo la meta: racha a 0
     env.period_with(&deal, 10 * USDC);
     env.period_with(&deal, 10 * USDC);
+    // Un buyout fallido revierte también el cierre perezoso de períodos:
+    // un cobro chico cierra los períodos vencidos para poder leer la racha.
+    env.pay(&deal, 1).expect("pay cierra períodos");
     assert_novate_err(env.buyout(&deal), NovateError::BuyoutLocked);
     assert_eq!(env.deal(&deal).streak, 2);
 
@@ -68,6 +71,9 @@ fn ca3_periodo_sin_cobros_corta_la_racha() {
     env.period_with(&deal, 10 * USDC);
     env.period_with(&deal, 0); // sin ningún cobro: no cumplido
     env.period_with(&deal, 10 * USDC);
+    // Un buyout fallido revierte también el cierre perezoso de períodos:
+    // un cobro chico cierra los períodos vencidos para poder leer la racha.
+    env.pay(&deal, 1).expect("pay cierra períodos");
     assert_novate_err(env.buyout(&deal), NovateError::BuyoutLocked);
     assert_eq!(env.deal(&deal).streak, 1);
 }
@@ -80,6 +86,9 @@ fn ca3_varios_periodos_vacios_seguidos_cortan_la_racha() {
     env.period_with(&deal, 10 * USDC);
     env.advance(3 * PERIOD); // tres períodos sin cobros (dentro del plazo de inactividad)
     env.period_with(&deal, 10 * USDC);
+    // Un buyout fallido revierte también el cierre perezoso de períodos:
+    // un cobro chico cierra los períodos vencidos para poder leer la racha.
+    env.pay(&deal, 1).expect("pay cierra períodos");
     assert_novate_err(env.buyout(&deal), NovateError::BuyoutLocked);
     assert_eq!(env.deal(&deal).streak, 1);
 }
