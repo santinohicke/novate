@@ -172,6 +172,9 @@ pub struct Negotiation {
     pub terms: Terms,
     pub last_offer_by: Party,
     pub bump: u8,
+    /// Copia de `deal.created_slot` al abrirse: si el acuerdo se despublica y se recrea con el
+    /// mismo `deal_id` (misma PDA), esta negociación ya no sirve para el acuerdo nuevo.
+    pub deal_created_slot: u64,
 }
 
 impl Negotiation {
@@ -255,6 +258,9 @@ pub struct Deal {
     pub total_platform: u64,
     pub total_dev: u64,
     pub total_operator: u64,
+
+    /// Slot de creación: distingue un acuerdo recreado con el mismo `deal_id` (misma PDA).
+    pub created_slot: u64,
 }
 
 impl Deal {

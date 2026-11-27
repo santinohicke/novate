@@ -253,11 +253,18 @@ impl Env {
         (negotiation, self.send(ix, &[operator]))
     }
 
-    pub fn counter_offer(&mut self, negotiation: &Pubkey, signer: &Keypair, terms: Terms) -> TxResult {
+    pub fn counter_offer(
+        &mut self,
+        deal: &Pubkey,
+        negotiation: &Pubkey,
+        signer: &Keypair,
+        terms: Terms,
+    ) -> TxResult {
         let ix = Instruction {
             program_id: novate::ID,
             accounts: novate::accounts::CounterOffer {
                 signer: signer.pubkey(),
+                deal: *deal,
                 negotiation: *negotiation,
             }
             .to_account_metas(None),

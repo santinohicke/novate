@@ -293,7 +293,7 @@ fn cn6_el_dev_contraoferta_y_el_operador_acepta_con_esas_condiciones() {
     let (deal, neg) = deal_with_negotiation(&mut env);
     let (dev, op) = keys(&env);
 
-    env.counter_offer(&neg, &dev, dev_counter_terms()).expect("counter_offer");
+    env.counter_offer(&deal, &neg, &dev, dev_counter_terms()).expect("counter_offer");
     let n = env.negotiation(&neg);
     assert_eq!(n.terms, dev_counter_terms());
     assert_eq!(n.last_offer_by, Party::Dev);
@@ -303,9 +303,9 @@ fn cn6_el_dev_contraoferta_y_el_operador_acepta_con_esas_condiciones() {
     assert_eq!(d.terms_version, 1);
 
     // Ida y vuelta: el operador vuelve a ofertar y el dev contraoferta otra vez.
-    env.counter_offer(&neg, &op, offer_terms()).expect("operador contraoferta");
+    env.counter_offer(&deal, &neg, &op, offer_terms()).expect("operador contraoferta");
     assert_eq!(env.negotiation(&neg).last_offer_by, Party::Operator);
-    env.counter_offer(&neg, &dev, dev_counter_terms()).expect("dev contraoferta 2");
+    env.counter_offer(&deal, &neg, &dev, dev_counter_terms()).expect("dev contraoferta 2");
 
     let rent = env.lamports(&neg);
     let op_before = env.lamports(&op.pubkey());
@@ -329,14 +329,14 @@ fn cn7_quien_hizo_la_ultima_oferta_no_puede_aceptarla_ni_volver_a_ofertar() {
         env.accept_negotiation(&deal, &neg, &op.pubkey(), &op),
         NovateError::NotYourTurn,
     );
-    assert_novate_err(env.counter_offer(&neg, &op, dev_counter_terms()), NovateError::NotYourTurn);
+    assert_novate_err(env.counter_offer(&deal, &neg, &op, dev_counter_terms()), NovateError::NotYourTurn);
 
-    env.counter_offer(&neg, &dev, dev_counter_terms()).expect("counter_offer");
+    env.counter_offer(&deal, &neg, &dev, dev_counter_terms()).expect("counter_offer");
     assert_novate_err(
         env.accept_negotiation(&deal, &neg, &op.pubkey(), &dev),
         NovateError::NotYourTurn,
     );
-    assert_novate_err(env.counter_offer(&neg, &dev, offer_terms()), NovateError::NotYourTurn);
+    assert_novate_err(env.counter_offer(&deal, &neg, &dev, offer_terms()), NovateError::NotYourTurn);
     assert_eq!(env.deal(&deal).status, DealStatus::Open);
 }
 
@@ -351,7 +351,7 @@ fn cn7_otra_wallet_no_puede_aceptar_contraofertar_ni_cerrar() {
         NovateError::NotAParty,
     );
     assert_novate_err(
-        env.counter_offer(&neg, &stranger, dev_counter_terms()),
+        env.counter_offer(&deal, &neg, &stranger, dev_counter_terms()),
         NovateError::NotAParty,
     );
     assert_novate_err(
@@ -360,7 +360,7 @@ fn cn7_otra_wallet_no_puede_aceptar_contraofertar_ni_cerrar() {
     );
 
     // Una contraoferta del dev a un operador no la puede aceptar otro operador.
-    env.counter_offer(&neg, &dev, dev_counter_terms()).expect("counter_offer");
+    env.counter_offer(&deal, &neg, &dev, dev_counter_terms()).expect("counter_offer");
     let op2 = env.wallet();
     assert_novate_err(
         env.accept_negotiation(&deal, &neg, &op.pubkey(), &op2),
@@ -521,4 +521,59 @@ fn cn9b_aceptar_una_negociacion_de_un_acuerdo_despublicado_falla_y_cerrarla_func
     env.close_negotiation(&neg, &op.pubkey(), &op).expect("close_negotiation sin acuerdo");
     assert!(!env.exists(&neg));
     assert_eq!(env.lamports(&op.pubkey()), op_before + rent);
+}
+
+// --- Pulido S1/S2: negociación vieja sobre un acuerdo recreado, y contraoferta con acuerdo no Abierto ---
+
+#[test]
+fn s1_negociacion_vieja_no_sirve_para_un_acuerdo_recreado_con_el_mismo_deal_id() {
+    let mut env = Env::new();
+    let (deal, neg) = deal_with_negotiation(&mut env);
+    let (dev, op) = keys(&env);
+    // El dev contraoferta: le toca al operador.
+    env.counter_offer(&deal, &neg, &dev, dev_counter_terms()).expect("counter_offer");
+    env.close_deal(&deal, &dev).expect("close_deal");
+
+    // Pasa el tiempo y el dev vuelve a publicar con el mismo deal_id (misma PDA).
+    let slot = env.svm.get_sysvar::<solana_sdk::clock::Clock>().slot;
+    env.svm.warp_to_slot(slot + 10);
+    let args = CreateDealArgs { name: "Otro producto".into(), ..default_args() };
+    let (deal2, res) = env.create_deal(1, args);
+    res.expect("create_deal de nuevo");
+    assert_eq!(deal2, deal, "misma PDA");
+
+    assert_novate_err(
+        env.accept_negotiation(&deal, &neg, &op.pubkey(), &op),
+        NovateError::StaleNegotiation,
+    );
+    assert_novate_err(
+        env.counter_offer(&deal, &neg, &op, offer_terms()),
+        NovateError::StaleNegotiation,
+    );
+    let d = env.deal(&deal);
+    assert_eq!(d.status, DealStatus::Open);
+    assert_eq!(d.operator, Pubkey::default());
+    assert_eq!(terms_of(&d), published_terms());
+
+    // La negociación vieja se puede cerrar y la renta vuelve al operador.
+    let rent = env.lamports(&neg);
+    let op_before = env.lamports(&op.pubkey());
+    env.close_negotiation(&neg, &op.pubkey(), &op).expect("close_negotiation");
+    assert!(!env.exists(&neg));
+    assert_eq!(env.lamports(&op.pubkey()), op_before + rent);
+}
+
+#[test]
+fn s2_contraofertar_con_el_acuerdo_ya_activo_falla() {
+    let mut env = Env::new();
+    let (deal, neg) = deal_with_negotiation(&mut env);
+    let (dev, _) = keys(&env);
+    // Otro operador firma lo publicado: el acuerdo pasa a Activo.
+    let op2 = env.wallet();
+    env.accept(&deal, &op2).expect("accept_deal");
+    assert_novate_err(
+        env.counter_offer(&deal, &neg, &dev, dev_counter_terms()),
+        NovateError::DealNotOpen,
+    );
+    assert_eq!(env.negotiation(&neg).last_offer_by, Party::Operator);
 }

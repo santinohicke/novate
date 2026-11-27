@@ -58,5 +58,6 @@ pub fn handle_create_deal(ctx: Context<CreateDeal>, deal_id: u64, args: CreateDe
     deal.total_platform = 0;
     deal.total_dev = 0;
     deal.total_operator = 0;
+    deal.created_slot = Clock::get()?.slot;
     Ok(())
 }
