@@ -7,7 +7,13 @@
  */
 
 export * from "./acceptDeal";
+export * from "./acceptNegotiation";
 export * from "./buyout";
+export * from "./closeDeal";
+export * from "./closeNegotiation";
+export * from "./counterOffer";
 export * from "./createDeal";
+export * from "./openNegotiation";
 export * from "./pay";
 export * from "./revert";
+export * from "./updateTerms";

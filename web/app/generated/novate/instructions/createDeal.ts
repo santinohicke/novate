@@ -24,6 +24,8 @@ import {
   getU32Encoder,
   getU64Decoder,
   getU64Encoder,
+  getU8Decoder,
+  getU8Encoder,
   getUtf8Decoder,
   getUtf8Encoder,
   transformEncoder,
@@ -108,6 +110,12 @@ export type CreateDealInstructionData = {
   /** Plazo máximo sin ventas antes de poder revertir. */
   inactivitySecs: bigint;
   price: PriceFormula;
+  /** Descripción corta (hasta 200 bytes). */
+  description: string;
+  /** 0 Web/SaaS, 1 App móvil, 2 Extensión, 3 Bot, 4 API, 5 Otro. */
+  category: number;
+  /** Link de la imagen de portada (hasta 200 bytes; vacío = sin imagen). */
+  imageUrl: string;
 };
 
 export type CreateDealInstructionDataArgs = {
@@ -124,6 +132,12 @@ export type CreateDealInstructionDataArgs = {
   /** Plazo máximo sin ventas antes de poder revertir. */
   inactivitySecs: number | bigint;
   price: PriceFormulaArgs;
+  /** Descripción corta (hasta 200 bytes). */
+  description: string;
+  /** 0 Web/SaaS, 1 App móvil, 2 Extensión, 3 Bot, 4 API, 5 Otro. */
+  category: number;
+  /** Link de la imagen de portada (hasta 200 bytes; vacío = sin imagen). */
+  imageUrl: string;
 };
 
 export function getCreateDealInstructionDataEncoder(): Encoder<CreateDealInstructionDataArgs> {
@@ -139,6 +153,9 @@ export function getCreateDealInstructionDataEncoder(): Encoder<CreateDealInstruc
       ["periodSecs", getI64Encoder()],
       ["inactivitySecs", getI64Encoder()],
       ["price", getPriceFormulaEncoder()],
+      ["description", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
+      ["category", getU8Encoder()],
+      ["imageUrl", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
     ]),
     (value) => ({ ...value, discriminator: CREATE_DEAL_DISCRIMINATOR }),
   );
@@ -156,6 +173,9 @@ export function getCreateDealInstructionDataDecoder(): Decoder<CreateDealInstruc
     ["periodSecs", getI64Decoder()],
     ["inactivitySecs", getI64Decoder()],
     ["price", getPriceFormulaDecoder()],
+    ["description", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
+    ["category", getU8Decoder()],
+    ["imageUrl", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
   ]);
 }
 
@@ -189,6 +209,9 @@ export type CreateDealAsyncInput<
   periodSecs: CreateDealInstructionDataArgs["periodSecs"];
   inactivitySecs: CreateDealInstructionDataArgs["inactivitySecs"];
   price: CreateDealInstructionDataArgs["price"];
+  description: CreateDealInstructionDataArgs["description"];
+  category: CreateDealInstructionDataArgs["category"];
+  imageUrl: CreateDealInstructionDataArgs["imageUrl"];
 };
 
 export async function getCreateDealInstructionAsync<
@@ -285,6 +308,9 @@ export type CreateDealInput<
   periodSecs: CreateDealInstructionDataArgs["periodSecs"];
   inactivitySecs: CreateDealInstructionDataArgs["inactivitySecs"];
   price: CreateDealInstructionDataArgs["price"];
+  description: CreateDealInstructionDataArgs["description"];
+  category: CreateDealInstructionDataArgs["category"];
+  imageUrl: CreateDealInstructionDataArgs["imageUrl"];
 };
 
 export function getCreateDealInstruction<

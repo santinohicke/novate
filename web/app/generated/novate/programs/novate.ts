@@ -18,15 +18,27 @@ import {
 } from "@solana/kit";
 import {
   parseAcceptDealInstruction,
+  parseAcceptNegotiationInstruction,
   parseBuyoutInstruction,
+  parseCloseDealInstruction,
+  parseCloseNegotiationInstruction,
+  parseCounterOfferInstruction,
   parseCreateDealInstruction,
+  parseOpenNegotiationInstruction,
   parsePayInstruction,
   parseRevertInstruction,
+  parseUpdateTermsInstruction,
   type ParsedAcceptDealInstruction,
+  type ParsedAcceptNegotiationInstruction,
   type ParsedBuyoutInstruction,
+  type ParsedCloseDealInstruction,
+  type ParsedCloseNegotiationInstruction,
+  type ParsedCounterOfferInstruction,
   type ParsedCreateDealInstruction,
+  type ParsedOpenNegotiationInstruction,
   type ParsedPayInstruction,
   type ParsedRevertInstruction,
+  type ParsedUpdateTermsInstruction,
 } from "../instructions";
 
 export const NOVATE_PROGRAM_ADDRESS =
@@ -34,6 +46,7 @@ export const NOVATE_PROGRAM_ADDRESS =
 
 export enum NovateAccount {
   Deal,
+  Negotiation,
 }
 
 export function identifyNovateAccount(
@@ -51,6 +64,17 @@ export function identifyNovateAccount(
   ) {
     return NovateAccount.Deal;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([77, 106, 2, 49, 146, 73, 211, 53]),
+      ),
+      0,
+    )
+  ) {
+    return NovateAccount.Negotiation;
+  }
   throw new Error(
     "The provided account could not be identified as a novate account.",
   );
@@ -58,10 +82,16 @@ export function identifyNovateAccount(
 
 export enum NovateInstruction {
   AcceptDeal,
+  AcceptNegotiation,
   Buyout,
+  CloseDeal,
+  CloseNegotiation,
+  CounterOffer,
   CreateDeal,
+  OpenNegotiation,
   Pay,
   Revert,
+  UpdateTerms,
 }
 
 export function identifyNovateInstruction(
@@ -83,6 +113,17 @@ export function identifyNovateInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([137, 202, 235, 164, 100, 166, 43, 255]),
+      ),
+      0,
+    )
+  ) {
+    return NovateInstruction.AcceptNegotiation;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([40, 183, 77, 161, 94, 205, 104, 234]),
       ),
       0,
@@ -94,12 +135,56 @@ export function identifyNovateInstruction(
     containsBytes(
       data,
       fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([157, 173, 33, 216, 146, 16, 65, 82]),
+      ),
+      0,
+    )
+  ) {
+    return NovateInstruction.CloseDeal;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([18, 230, 132, 102, 28, 80, 105, 179]),
+      ),
+      0,
+    )
+  ) {
+    return NovateInstruction.CloseNegotiation;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([212, 52, 120, 221, 104, 231, 68, 97]),
+      ),
+      0,
+    )
+  ) {
+    return NovateInstruction.CounterOffer;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
         new Uint8Array([198, 212, 144, 151, 97, 56, 149, 113]),
       ),
       0,
     )
   ) {
     return NovateInstruction.CreateDeal;
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([235, 152, 231, 162, 24, 43, 193, 123]),
+      ),
+      0,
+    )
+  ) {
+    return NovateInstruction.OpenNegotiation;
   }
   if (
     containsBytes(
@@ -123,6 +208,17 @@ export function identifyNovateInstruction(
   ) {
     return NovateInstruction.Revert;
   }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(
+        new Uint8Array([103, 217, 128, 195, 243, 65, 58, 157]),
+      ),
+      0,
+    )
+  ) {
+    return NovateInstruction.UpdateTerms;
+  }
   throw new Error(
     "The provided instruction could not be identified as a novate instruction.",
   );
@@ -135,17 +231,35 @@ export type ParsedNovateInstruction<
       instructionType: NovateInstruction.AcceptDeal;
     } & ParsedAcceptDealInstruction<TProgram>)
   | ({
+      instructionType: NovateInstruction.AcceptNegotiation;
+    } & ParsedAcceptNegotiationInstruction<TProgram>)
+  | ({
       instructionType: NovateInstruction.Buyout;
     } & ParsedBuyoutInstruction<TProgram>)
   | ({
+      instructionType: NovateInstruction.CloseDeal;
+    } & ParsedCloseDealInstruction<TProgram>)
+  | ({
+      instructionType: NovateInstruction.CloseNegotiation;
+    } & ParsedCloseNegotiationInstruction<TProgram>)
+  | ({
+      instructionType: NovateInstruction.CounterOffer;
+    } & ParsedCounterOfferInstruction<TProgram>)
+  | ({
       instructionType: NovateInstruction.CreateDeal;
     } & ParsedCreateDealInstruction<TProgram>)
+  | ({
+      instructionType: NovateInstruction.OpenNegotiation;
+    } & ParsedOpenNegotiationInstruction<TProgram>)
   | ({
       instructionType: NovateInstruction.Pay;
     } & ParsedPayInstruction<TProgram>)
   | ({
       instructionType: NovateInstruction.Revert;
-    } & ParsedRevertInstruction<TProgram>);
+    } & ParsedRevertInstruction<TProgram>)
+  | ({
+      instructionType: NovateInstruction.UpdateTerms;
+    } & ParsedUpdateTermsInstruction<TProgram>);
 
 export function parseNovateInstruction<TProgram extends string>(
   instruction: Instruction<TProgram> & InstructionWithData<ReadonlyUint8Array>,
@@ -159,6 +273,13 @@ export function parseNovateInstruction<TProgram extends string>(
         ...parseAcceptDealInstruction(instruction),
       };
     }
+    case NovateInstruction.AcceptNegotiation: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: NovateInstruction.AcceptNegotiation,
+        ...parseAcceptNegotiationInstruction(instruction),
+      };
+    }
     case NovateInstruction.Buyout: {
       assertIsInstructionWithAccounts(instruction);
       return {
@@ -166,11 +287,39 @@ export function parseNovateInstruction<TProgram extends string>(
         ...parseBuyoutInstruction(instruction),
       };
     }
+    case NovateInstruction.CloseDeal: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: NovateInstruction.CloseDeal,
+        ...parseCloseDealInstruction(instruction),
+      };
+    }
+    case NovateInstruction.CloseNegotiation: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: NovateInstruction.CloseNegotiation,
+        ...parseCloseNegotiationInstruction(instruction),
+      };
+    }
+    case NovateInstruction.CounterOffer: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: NovateInstruction.CounterOffer,
+        ...parseCounterOfferInstruction(instruction),
+      };
+    }
     case NovateInstruction.CreateDeal: {
       assertIsInstructionWithAccounts(instruction);
       return {
         instructionType: NovateInstruction.CreateDeal,
         ...parseCreateDealInstruction(instruction),
+      };
+    }
+    case NovateInstruction.OpenNegotiation: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: NovateInstruction.OpenNegotiation,
+        ...parseOpenNegotiationInstruction(instruction),
       };
     }
     case NovateInstruction.Pay: {
@@ -185,6 +334,13 @@ export function parseNovateInstruction<TProgram extends string>(
       return {
         instructionType: NovateInstruction.Revert,
         ...parseRevertInstruction(instruction),
+      };
+    }
+    case NovateInstruction.UpdateTerms: {
+      assertIsInstructionWithAccounts(instruction);
+      return {
+        instructionType: NovateInstruction.UpdateTerms,
+        ...parseUpdateTermsInstruction(instruction),
       };
     }
     default:

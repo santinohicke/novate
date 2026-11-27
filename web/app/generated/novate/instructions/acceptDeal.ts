@@ -14,6 +14,8 @@ import {
   getBytesEncoder,
   getStructDecoder,
   getStructEncoder,
+  getU32Decoder,
+  getU32Encoder,
   transformEncoder,
   type AccountMeta,
   type AccountSignerMeta,
@@ -60,13 +62,19 @@ export type AcceptDealInstruction<
     ]
   >;
 
-export type AcceptDealInstructionData = { discriminator: ReadonlyUint8Array };
+export type AcceptDealInstructionData = {
+  discriminator: ReadonlyUint8Array;
+  expectedVersion: number;
+};
 
-export type AcceptDealInstructionDataArgs = {};
+export type AcceptDealInstructionDataArgs = { expectedVersion: number };
 
 export function getAcceptDealInstructionDataEncoder(): FixedSizeEncoder<AcceptDealInstructionDataArgs> {
   return transformEncoder(
-    getStructEncoder([["discriminator", fixEncoderSize(getBytesEncoder(), 8)]]),
+    getStructEncoder([
+      ["discriminator", fixEncoderSize(getBytesEncoder(), 8)],
+      ["expectedVersion", getU32Encoder()],
+    ]),
     (value) => ({ ...value, discriminator: ACCEPT_DEAL_DISCRIMINATOR }),
   );
 }
@@ -74,6 +82,7 @@ export function getAcceptDealInstructionDataEncoder(): FixedSizeEncoder<AcceptDe
 export function getAcceptDealInstructionDataDecoder(): FixedSizeDecoder<AcceptDealInstructionData> {
   return getStructDecoder([
     ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
+    ["expectedVersion", getU32Decoder()],
   ]);
 }
 
@@ -93,6 +102,7 @@ export type AcceptDealInput<
 > = {
   operator: TransactionSigner<TAccountOperator>;
   deal: Address<TAccountDeal>;
+  expectedVersion: AcceptDealInstructionDataArgs["expectedVersion"];
 };
 
 export function getAcceptDealInstruction<
@@ -116,13 +126,18 @@ export function getAcceptDealInstruction<
     ResolvedAccount
   >;
 
+  // Original args.
+  const args = { ...input };
+
   const getAccountMeta = getAccountMetaFactory(programAddress, "programId");
   return Object.freeze({
     accounts: [
       getAccountMeta(accounts.operator),
       getAccountMeta(accounts.deal),
     ],
-    data: getAcceptDealInstructionDataEncoder().encode({}),
+    data: getAcceptDealInstructionDataEncoder().encode(
+      args as AcceptDealInstructionDataArgs,
+    ),
     programAddress,
   } as AcceptDealInstruction<TProgramAddress, TAccountOperator, TAccountDeal>);
 }

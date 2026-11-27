@@ -80,7 +80,13 @@ export type Deal = {
   bump: number;
   status: DealStatus;
   name: string;
+  /** Link del producto. */
   url: string;
+  description: string;
+  category: number;
+  imageUrl: string;
+  /** Versión de las condiciones publicadas: empieza en 1 y sube en cada edición. */
+  termsVersion: number;
   feeBps: number;
   splitDevBps: number;
   threshold: bigint;
@@ -123,7 +129,13 @@ export type DealArgs = {
   bump: number;
   status: DealStatusArgs;
   name: string;
+  /** Link del producto. */
   url: string;
+  description: string;
+  category: number;
+  imageUrl: string;
+  /** Versión de las condiciones publicadas: empieza en 1 y sube en cada edición. */
+  termsVersion: number;
   feeBps: number;
   splitDevBps: number;
   threshold: number | bigint;
@@ -170,6 +182,10 @@ export function getDealEncoder(): Encoder<DealArgs> {
       ["status", getDealStatusEncoder()],
       ["name", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
       ["url", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
+      ["description", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
+      ["category", getU8Encoder()],
+      ["imageUrl", addEncoderSizePrefix(getUtf8Encoder(), getU32Encoder())],
+      ["termsVersion", getU32Encoder()],
       ["feeBps", getU16Encoder()],
       ["splitDevBps", getU16Encoder()],
       ["threshold", getU64Encoder()],
@@ -209,6 +225,10 @@ export function getDealDecoder(): Decoder<Deal> {
     ["status", getDealStatusDecoder()],
     ["name", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
     ["url", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
+    ["description", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
+    ["category", getU8Decoder()],
+    ["imageUrl", addDecoderSizePrefix(getUtf8Decoder(), getU32Decoder())],
+    ["termsVersion", getU32Decoder()],
     ["feeBps", getU16Decoder()],
     ["splitDevBps", getU16Decoder()],
     ["threshold", getU64Decoder()],

@@ -7,5 +7,7 @@
  */
 
 export * from "./dealStatus";
+export * from "./party";
 export * from "./priceFormula";
+export * from "./terms";
 export * from "./tier";

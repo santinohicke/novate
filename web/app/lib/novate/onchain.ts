@@ -18,24 +18,38 @@ import {
 } from "@solana-program/token";
 import {
   DEAL_DISCRIMINATOR,
+  NEGOTIATION_DISCRIMINATOR,
   decodeDeal,
+  decodeNegotiation,
   fetchDeal,
   fetchMaybeDeal,
+  fetchMaybeNegotiation,
+  fetchNegotiation,
   type Deal as CodamaDeal,
+  type Negotiation as CodamaNegotiation,
 } from "../../generated/novate/accounts";
 import {
   getAcceptDealInstruction,
+  getAcceptNegotiationInstruction,
   getBuyoutInstruction,
+  getCloseDealInstruction,
+  getCloseNegotiationInstruction,
+  getCounterOfferInstruction,
   getCreateDealInstructionAsync,
+  getOpenNegotiationInstructionAsync,
   getPayInstruction,
   getRevertInstruction,
+  getUpdateTermsInstruction,
 } from "../../generated/novate/instructions";
-import { findDealPda } from "../../generated/novate/pdas";
+import { findDealPda, findNegotiationPda } from "../../generated/novate/pdas";
 import { NOVATE_PROGRAM_ADDRESS } from "../../generated/novate/programs";
 import {
   DealStatus as CodamaDealStatus,
+  Party,
   priceFormula as toCodamaPriceFormula,
   type PriceFormula as CodamaPriceFormula,
+  type Terms as CodamaTerms,
+  type TermsArgs,
 } from "../../generated/novate/types";
 import type { SolanaClient } from "../solana-client";
 import {
@@ -51,16 +65,19 @@ import type {
   Deal,
   DealCategory,
   DealStatus,
+  NegotiableTerms,
   Negotiation,
   NovateClient,
   PaymentSplit,
   PriceFormula,
+  UpdateTermsInput,
 } from "./types";
 
 const SYSTEM_PROGRAM_ADDRESS = "11111111111111111111111111111111";
 
-const REQUIRES_UPDATED_PROGRAM =
-  "Esta operación requiere program actualizado (regenerar cliente Codama tras T1).";
+// Offsets en la cuenta Negotiation: discriminador (8), deal (32), dev (32), operator (32).
+const NEGOTIATION_DEV_OFFSET = 40n;
+const NEGOTIATION_OPERATOR_OFFSET = 72n;
 
 type SendInstructionsFn = (params: {
   instructions: readonly Instruction[];
@@ -116,30 +133,64 @@ function toProgramPriceFormula(formula: PriceFormula) {
   }
 }
 
-type OptionalExtendedCodamaFields = {
-  description?: string;
-  category?: number;
-  imageUrl?: string;
-  termsVersion?: number;
-};
+function toProgramTerms(terms: NegotiableTerms): TermsArgs {
+  return {
+    splitDevBps: terms.splitDevBps,
+    threshold: terms.threshold,
+    requiredStreak: terms.requiredStreak,
+    periodSecs: BigInt(terms.periodSecs),
+    inactivitySecs: BigInt(terms.inactivitySecs),
+    price: toProgramPriceFormula(terms.priceFormula),
+  };
+}
+
+function mapTerms(terms: CodamaTerms): NegotiableTerms {
+  return {
+    splitDevBps: terms.splitDevBps,
+    threshold: terms.threshold,
+    requiredStreak: terms.requiredStreak,
+    periodSecs: Number(terms.periodSecs),
+    inactivitySecs: Number(terms.inactivitySecs),
+    priceFormula: mapPriceFormula(terms.price),
+  };
+}
+
+function mapOnchainNegotiation(
+  account: Account<CodamaNegotiation>,
+  dealNumericId: bigint
+): Negotiation {
+  const { data } = account;
+  return {
+    ...mapTerms(data.terms),
+    id: account.address,
+    dealId: data.deal,
+    dealNumericId,
+    dev: data.dev,
+    operator: data.operator,
+    lastOfferBy: data.lastOfferBy === Party.Dev ? "Dev" : "Operator",
+    // La cuenta no guarda fechas (solo condiciones): el front no las usa para decidir.
+    createdAt: 0,
+    updatedAt: 0,
+  };
+}
 
 export function mapOnchainDeal(account: Account<CodamaDeal>): Deal {
   const { data } = account;
-  const ext = data as CodamaDeal & OptionalExtendedCodamaFields;
   const status = mapStatus(data.status);
   const monthlyRevenue = data.buyoutUnlocked ? data.monthlyRevenue : null;
-  const rawCategory = ext.category ?? 5;
-  const category: DealCategory = isValidCategory(rawCategory) ? rawCategory : 5;
+  const category: DealCategory = isValidCategory(data.category)
+    ? data.category
+    : 5;
 
   const deal: Deal = {
     id: account.address,
     dealId: data.dealId,
     productName: data.name,
     productUrl: data.url,
-    description: ext.description ?? "",
+    description: data.description,
     category,
-    imageUrl: ext.imageUrl ?? "",
-    termsVersion: ext.termsVersion ?? 1,
+    imageUrl: data.imageUrl,
+    termsVersion: data.termsVersion,
     dev: data.dev,
     operator:
       data.operator === SYSTEM_PROGRAM_ADDRESS ? null : data.operator,
@@ -279,10 +330,92 @@ export async function listOnchainNegotiationsForWallet(
   rpc: SolanaClient["rpc"],
   walletAddress: string
 ): Promise<Negotiation[]> {
-  void rpc;
-  void walletAddress;
-  // Se conecta cuando el cliente Codama incluya la cuenta Negotiation tras T1.
-  return [];
+  if (!isAddress(walletAddress)) return [];
+  const discriminatorBase58 = getBase58Decoder().decode(
+    NEGOTIATION_DISCRIMINATOR
+  ) as Base58EncodedBytes;
+
+  // Solo las negociaciones donde la wallet es parte (dev u operador).
+  const byOffset = (offset: bigint) =>
+    rpc
+      .getProgramAccounts(NOVATE_PROGRAM_ADDRESS, {
+        encoding: "base64",
+        commitment: "confirmed",
+        filters: [
+          {
+            memcmp: {
+              offset: 0n,
+              bytes: discriminatorBase58,
+              encoding: "base58",
+            },
+          },
+          {
+            memcmp: {
+              offset,
+              bytes: walletAddress as unknown as Base58EncodedBytes,
+              encoding: "base58",
+            },
+          },
+        ],
+      })
+      .send();
+
+  const [asDev, asOperator] = await Promise.all([
+    byOffset(NEGOTIATION_DEV_OFFSET),
+    byOffset(NEGOTIATION_OPERATOR_OFFSET),
+  ]);
+
+  const decoded: Account<CodamaNegotiation>[] = [];
+  const seen = new Set<string>();
+  for (const item of [...asDev, ...asOperator]) {
+    if (seen.has(item.pubkey)) continue;
+    seen.add(item.pubkey);
+    try {
+      decoded.push(
+        decodeNegotiation(parseBase64RpcAccount(item.pubkey, item.account))
+      );
+    } catch {
+      // Cuentas que no decodifiquen se saltean.
+    }
+  }
+
+  // El id numérico del acuerdo, si el acuerdo todavía existe (puede estar despublicado).
+  const dealAddrs = Array.from(new Set(decoded.map((n) => n.data.deal)));
+  const dealIds = new Map<string, bigint>();
+  if (dealAddrs.length > 0) {
+    const encodedDeals = await fetchEncodedAccounts(rpc, dealAddrs, {
+      commitment: "confirmed",
+    });
+    encodedDeals.forEach((acc, i) => {
+      if (!acc.exists) return;
+      try {
+        dealIds.set(dealAddrs[i], decodeDeal(acc).data.dealId);
+      } catch {
+        // acuerdo viejo: sin id
+      }
+    });
+  }
+
+  return decoded.map((n) =>
+    mapOnchainNegotiation(n, dealIds.get(n.data.deal) ?? 0n)
+  );
+}
+
+async function fetchOnchainNegotiation(
+  rpc: SolanaClient["rpc"],
+  negotiationAddr: Address
+): Promise<Negotiation | null> {
+  const maybe = await fetchMaybeNegotiation(rpc, negotiationAddr, {
+    commitment: "confirmed",
+  });
+  if (!maybe.exists) return null;
+  const deal = await fetchMaybeDeal(rpc, maybe.data.deal, {
+    commitment: "confirmed",
+  }).catch(() => null);
+  return mapOnchainNegotiation(
+    maybe,
+    deal && deal.exists ? deal.data.dealId : 0n
+  );
 }
 
 export function createOnchainNovateClient({
@@ -344,6 +477,9 @@ export function createOnchainNovateClient({
         dealId,
         name,
         url,
+        description: input.description.trim(),
+        category: input.category,
+        imageUrl: input.imageUrl.trim(),
         splitDevBps: input.splitDevBps,
         threshold: input.threshold,
         requiredStreak: input.requiredStreak,
@@ -361,15 +497,47 @@ export function createOnchainNovateClient({
       return { deal, signature };
     },
 
-    async updateTerms() {
-      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    async updateTerms(id: string, input: UpdateTermsInput) {
+      const activeSigner = requireSigner();
+      if (!isAddress(id)) {
+        throw new Error("La dirección del acuerdo no es válida.");
+      }
+      const termsErr = validateNegotiableTerms(input);
+      if (termsErr) throw new Error(termsErr);
+      const dealAddr = address(id);
+      const ix = getUpdateTermsInstruction({
+        dev: activeSigner,
+        deal: dealAddr,
+        terms: toProgramTerms(input),
+        description:
+          input.description === undefined ? null : input.description.trim(),
+        category: input.category === undefined ? null : input.category,
+        imageUrl: input.imageUrl === undefined ? null : input.imageUrl.trim(),
+      });
+      const signature = await send({ instructions: [ix] });
+      const fetched = await fetchDeal(rpc, dealAddr, {
+        commitment: "confirmed",
+      });
+      const deal = mapOnchainDeal(fetched);
+      await onMutated?.(deal.id);
+      return { deal, signature };
     },
 
-    async closeDeal() {
-      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    async closeDeal(id: string) {
+      const activeSigner = requireSigner();
+      if (!isAddress(id)) {
+        throw new Error("La dirección del acuerdo no es válida.");
+      }
+      const ix = getCloseDealInstruction({
+        dev: activeSigner,
+        deal: address(id),
+      });
+      const signature = await send({ instructions: [ix] });
+      await onMutated?.(id);
+      return { signature };
     },
 
-    async acceptDeal(id: string) {
+    async acceptDeal(id: string, _operatorAddress: string, expectedVersion: number) {
       const activeSigner = requireSigner();
       if (!isAddress(id)) {
         throw new Error("La dirección del acuerdo no es válida.");
@@ -384,6 +552,7 @@ export function createOnchainNovateClient({
       const ix = getAcceptDealInstruction({
         operator: activeSigner,
         deal: dealAddr,
+        expectedVersion,
       });
       const signature = await send({ instructions: [ix] });
       const fetched = await fetchDeal(rpc, dealAddr, {
@@ -555,24 +724,107 @@ export function createOnchainNovateClient({
       return listOnchainNegotiationsForWallet(rpc, walletAddress);
     },
 
-    async getNegotiation() {
-      return null;
+    async getNegotiation(dealId: string, operatorAddress: string) {
+      if (!isAddress(dealId) || !isAddress(operatorAddress)) return null;
+      const [pda] = await findNegotiationPda({
+        deal: address(dealId),
+        operator: address(operatorAddress),
+      });
+      return fetchOnchainNegotiation(rpc, pda).catch(() => null);
     },
 
-    async openNegotiation() {
-      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    async openNegotiation(dealId: string, terms: NegotiableTerms) {
+      const activeSigner = requireSigner();
+      if (!isAddress(dealId)) {
+        throw new Error("La dirección del acuerdo no es válida.");
+      }
+      const termsErr = validateNegotiableTerms(terms);
+      if (termsErr) throw new Error(termsErr);
+      const dealAddr = address(dealId);
+      const current = await fetchDeal(rpc, dealAddr, {
+        commitment: "confirmed",
+      });
+      if (current.data.dev === activeSigner.address) {
+        throw new Error("El dev no puede negociar su propio proyecto.");
+      }
+      const [negotiationPda] = await findNegotiationPda({
+        deal: dealAddr,
+        operator: activeSigner.address,
+      });
+      const ix = await getOpenNegotiationInstructionAsync({
+        operator: activeSigner,
+        deal: dealAddr,
+        negotiation: negotiationPda,
+        terms: toProgramTerms(terms),
+      });
+      const signature = await send({ instructions: [ix] });
+      const negotiation = await fetchOnchainNegotiation(rpc, negotiationPda);
+      if (!negotiation) throw new Error("No se encontró la negociación creada.");
+      await onMutated?.(dealId);
+      return { negotiation, signature };
     },
 
-    async counterOffer() {
-      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    async counterOffer(negotiationId: string, terms: NegotiableTerms) {
+      const activeSigner = requireSigner();
+      if (!isAddress(negotiationId)) {
+        throw new Error("La dirección de la negociación no es válida.");
+      }
+      const termsErr = validateNegotiableTerms(terms);
+      if (termsErr) throw new Error(termsErr);
+      const negAddr = address(negotiationId);
+      const ix = getCounterOfferInstruction({
+        signer: activeSigner,
+        negotiation: negAddr,
+        terms: toProgramTerms(terms),
+      });
+      const signature = await send({ instructions: [ix] });
+      const negotiation = await fetchOnchainNegotiation(rpc, negAddr);
+      if (!negotiation) throw new Error("No se encontró la negociación.");
+      await onMutated?.(negotiation.dealId);
+      return { negotiation, signature };
     },
 
-    async acceptNegotiation() {
-      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    async acceptNegotiation(negotiationId: string) {
+      const activeSigner = requireSigner();
+      if (!isAddress(negotiationId)) {
+        throw new Error("La dirección de la negociación no es válida.");
+      }
+      const negAddr = address(negotiationId);
+      const neg = await fetchNegotiation(rpc, negAddr, {
+        commitment: "confirmed",
+      });
+      const ix = getAcceptNegotiationInstruction({
+        signer: activeSigner,
+        deal: neg.data.deal,
+        negotiation: negAddr,
+        operator: neg.data.operator,
+      });
+      const signature = await send({ instructions: [ix] });
+      const fetched = await fetchDeal(rpc, neg.data.deal, {
+        commitment: "confirmed",
+      });
+      const deal = mapOnchainDeal(fetched);
+      await onMutated?.(deal.id);
+      return { deal, signature };
     },
 
-    async closeNegotiation() {
-      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    async closeNegotiation(negotiationId: string) {
+      const activeSigner = requireSigner();
+      if (!isAddress(negotiationId)) {
+        throw new Error("La dirección de la negociación no es válida.");
+      }
+      const negAddr = address(negotiationId);
+      const neg = await fetchNegotiation(rpc, negAddr, {
+        commitment: "confirmed",
+      });
+      const ix = getCloseNegotiationInstruction({
+        signer: activeSigner,
+        negotiation: negAddr,
+        operator: neg.data.operator,
+      });
+      const signature = await send({ instructions: [ix] });
+      await onMutated?.(neg.data.deal);
+      return { signature };
     },
   };
 }
