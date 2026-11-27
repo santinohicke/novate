@@ -1,0 +1,13 @@
+# Cloudflare Pages (plan gratuito). Costo cero: ver docs/sdd/principios.md.
+# El bucket R2 es PRIVADO: nunca activar r2.dev ni un dominio público.
+name = "novate"
+pages_build_output_dir = "out"
+compatibility_date = "2026-11-01"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "novate-images"
+
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "a24fa6ecc41e45f38a0ae8a359a26555"
