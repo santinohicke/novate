@@ -564,6 +564,7 @@ function DealPanelPageContent() {
                   <CardContent className="space-y-4">
                     <div
                       className="flex gap-2"
+                      role="img"
                       aria-label={t(
                         lang,
                         `${projected.streak} of ${deal.requiredStreak} periods completed`,
