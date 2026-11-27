@@ -16,6 +16,10 @@ import {
   type TermsFormState,
 } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
+import {
+  PaymentButtonPanel,
+  nonActivePaymentButtonReason,
+} from "../components/payment-button-builder";
 import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import { t, useLanguage } from "../lib/i18n";
@@ -63,6 +67,7 @@ function DealPanelPageContent() {
     | null
   >(null);
   const [copiedCheckout, setCopiedCheckout] = useState(false);
+  const [showPayButtonPanel, setShowPayButtonPanel] = useState(false);
   const [showNegForm, setShowNegForm] = useState(false);
   const [negFormState, setNegFormState] = useState<TermsFormState | null>(null);
 
@@ -411,56 +416,87 @@ function DealPanelPageContent() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void refresh()}
-                className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
-              >
-                {t(lang, "Refresh", "Actualizar")}
-              </button>
-
-              {deal.status === "Open" && !isDev && (
+            <div className="flex flex-col items-end gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={busyAction !== null || !identity.address}
-                  onClick={handleAcceptPublished}
-                  className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+                  onClick={() => void refresh()}
+                  className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
                 >
-                  {busyAction === "accept"
-                    ? t(lang, "Signing...", "Firmando...")
-                    : !identity.address
-                      ? t(lang, "Connect wallet to sign", "Conectá wallet para firmar")
-                      : t(
-                          lang,
-                          `Sign published terms (v${deal.termsVersion})`,
-                          `Firmar lo publicado (v${deal.termsVersion})`
-                        )}
+                  {t(lang, "Refresh", "Actualizar")}
                 </button>
-              )}
 
-              {deal.status === "Active" && (
-                <>
+                {deal.status === "Open" && !isDev && (
                   <button
                     type="button"
-                    onClick={handleCopyCheckout}
-                    className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
+                    disabled={busyAction !== null || !identity.address}
+                    onClick={handleAcceptPublished}
+                    className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
                   >
-                    {copiedCheckout
-                      ? t(lang, "Link copied", "Link copiado")
-                      : t(lang, "Copy checkout link", "Copiar link checkout")}
+                    {busyAction === "accept"
+                      ? t(lang, "Signing...", "Firmando...")
+                      : !identity.address
+                        ? t(lang, "Connect wallet to sign", "Conectá wallet para firmar")
+                        : t(
+                            lang,
+                            `Sign published terms (v${deal.termsVersion})`,
+                            `Firmar lo publicado (v${deal.termsVersion})`
+                          )}
                   </button>
-                  <Link
-                    href={`/checkout?id=${deal.id}`}
-                    className="rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-                  >
-                    {t(lang, "Open customer checkout →", "Abrir checkout cliente →")}
-                  </Link>
-                </>
+                )}
+
+                {isDev &&
+                  (deal.status === "Active" ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowPayButtonPanel((v) => !v)}
+                      className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
+                    >
+                      {t(lang, "Copy payment button", "Copiar botón de pago")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      title={nonActivePaymentButtonReason(deal.status, lang)}
+                      className="cursor-not-allowed rounded-xl border border-border-low bg-cream/40 px-3.5 py-2.5 text-xs font-semibold text-muted opacity-60"
+                    >
+                      {t(lang, "Copy payment button", "Copiar botón de pago")}
+                    </button>
+                  ))}
+
+                {deal.status === "Active" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCopyCheckout}
+                      className="cursor-pointer rounded-xl border border-border-low bg-cream/60 px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
+                    >
+                      {copiedCheckout
+                        ? t(lang, "Link copied", "Link copiado")
+                        : t(lang, "Copy checkout link", "Copiar link checkout")}
+                    </button>
+                    <Link
+                      href={`/checkout?id=${deal.id}`}
+                      className="rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+                    >
+                      {t(lang, "Open customer checkout →", "Abrir checkout cliente →")}
+                    </Link>
+                  </>
+                )}
+              </div>
+              {isDev && deal.status !== "Active" && (
+                <p className="text-[11px] text-muted">
+                  {nonActivePaymentButtonReason(deal.status, lang)}
+                </p>
               )}
             </div>
           </div>
         </section>
+
+        {isDev && deal.status === "Active" && showPayButtonPanel && (
+          <PaymentButtonPanel dealId={deal.id} lang={lang} />
+        )}
 
         {/* Publicado: condiciones vigentes + negociación privada (solo para las dos partes, punto 12) */}
         {deal.status === "Open" && (

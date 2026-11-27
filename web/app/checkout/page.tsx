@@ -11,6 +11,11 @@ import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import { t, useLanguage } from "../lib/i18n";
 import {
+  buildReturnUrlWithTx,
+  parseCheckoutAmount,
+  parseCheckoutReturnUrl,
+} from "../lib/checkout-params";
+import {
   IS_MOCK_MODE,
   USDC_UNIT,
   calculatePaymentSplit,
@@ -32,7 +37,10 @@ export default function CheckoutPage() {
 }
 
 function CheckoutPageContent() {
-  const id = useSearchParams().get("id") ?? "";
+  const searchParams = useSearchParams();
+  const id = searchParams.get("id") ?? "";
+  const amountParam = searchParams.get("amount");
+  const returnParam = searchParams.get("return");
   const { deal, isLoading, error } = useNovateDealState(id);
   const identity = useActiveIdentity();
   const client = useNovateClient();
@@ -43,9 +51,20 @@ function CheckoutPageContent() {
   const [isPaying, setIsPaying] = useState(false);
   const [lastSignature, setLastSignature] = useState<string | null>(null);
 
+  const fixedAmount = useMemo(
+    () => parseCheckoutAmount(amountParam),
+    [amountParam]
+  );
+  const returnTarget = useMemo(
+    () => parseCheckoutReturnUrl(returnParam),
+    [returnParam]
+  );
+
+  const effectiveAmountInput = fixedAmount ? fixedAmount.formatted : amountInput;
+
   const parsedAmount = useMemo(
-    () => parseUsdcToUnits(amountInput),
-    [amountInput]
+    () => (fixedAmount ? fixedAmount.units : parseUsdcToUnits(amountInput)),
+    [fixedAmount, amountInput]
   );
 
   const split = useMemo(() => {
@@ -56,6 +75,15 @@ function CheckoutPageContent() {
       deal.splitDevBps
     );
   }, [deal, parsedAmount]);
+
+  const footerSampleSplit = useMemo(() => {
+    if (!deal) return null;
+    return calculatePaymentSplit(
+      100n * USDC_UNIT,
+      deal.platformFeeBps,
+      deal.splitDevBps
+    );
+  }, [deal]);
 
   if (isLoading && !deal) {
     return (
@@ -193,9 +221,16 @@ function CheckoutPageContent() {
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <label htmlFor="payAmount" className="font-semibold">
-                {t(lang, "Amount to pay in USDC", "Monto a pagar en USDC")}
-              </label>
+              <div className="flex items-center gap-2">
+                <label htmlFor="payAmount" className="font-semibold">
+                  {t(lang, "Amount to pay in USDC", "Monto a pagar en USDC")}
+                </label>
+                {fixedAmount !== null && (
+                  <span className="rounded-md border border-border-low bg-cream/70 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+                    {t(lang, "Fixed amount", "Monto fijo")}
+                  </span>
+                )}
+              </div>
               <span className="font-mono text-muted">
                 {t(lang, "Customer:", "Cliente:")}{" "}
                 {identity.address
@@ -207,24 +242,31 @@ function CheckoutPageContent() {
               id="payAmount"
               type="text"
               inputMode="decimal"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              disabled={deal.status !== "Active"}
-              className="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono text-2xl font-bold tabular-nums outline-none transition focus:border-foreground disabled:opacity-50"
+              value={effectiveAmountInput}
+              onChange={(e) => {
+                if (fixedAmount === null) {
+                  setAmountInput(e.target.value);
+                }
+              }}
+              readOnly={fixedAmount !== null}
+              disabled={deal.status !== "Active" || fixedAmount !== null}
+              className="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono text-2xl font-bold tabular-nums outline-none transition focus:border-foreground disabled:cursor-not-allowed disabled:bg-cream/40 disabled:text-foreground/85"
             />
-            <div className="flex flex-wrap gap-2">
-              {QUICK_AMOUNTS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  disabled={deal.status !== "Active"}
-                  onClick={() => setAmountInput(preset)}
-                  className="cursor-pointer rounded-lg border border-border-low bg-cream/60 px-3 py-1 text-xs font-semibold transition hover:bg-cream disabled:opacity-40"
-                >
-                  {preset} USDC
-                </button>
-              ))}
-            </div>
+            {fixedAmount === null && (
+              <div className="flex flex-wrap gap-2">
+                {QUICK_AMOUNTS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={deal.status !== "Active"}
+                    onClick={() => setAmountInput(preset)}
+                    className="cursor-pointer rounded-lg border border-border-low bg-cream/60 px-3 py-1 text-xs font-semibold transition hover:bg-cream disabled:opacity-40"
+                  >
+                    {preset} USDC
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {split ? (
@@ -322,16 +364,34 @@ function CheckoutPageContent() {
                   </a>
                 </p>
               )}
-              <Link
-                href={`/acuerdo?id=${deal.id}`}
-                className="inline-block font-semibold underline underline-offset-2"
-              >
-                {t(
-                  lang,
-                  "View impact in deal dashboard →",
-                  "Ver impacto en el panel del acuerdo →"
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {returnTarget && (
+                  <a
+                    href={buildReturnUrlWithTx(
+                      returnTarget.url,
+                      lastSignature
+                    )}
+                    className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+                  >
+                    {t(
+                      lang,
+                      `Back to ${returnTarget.domain}`,
+                      `Volver a ${returnTarget.domain}`
+                    )}{" "}
+                    →
+                  </a>
                 )}
-              </Link>
+                <Link
+                  href={`/acuerdo?id=${deal.id}`}
+                  className="inline-block font-semibold underline underline-offset-2"
+                >
+                  {t(
+                    lang,
+                    "View impact in deal dashboard →",
+                    "Ver impacto en el panel del acuerdo →"
+                  )}
+                </Link>
+              </div>
             </div>
           )}
         </form>
@@ -343,12 +403,14 @@ function CheckoutPageContent() {
           >
             ← {t(lang, "Back to deal dashboard", "Volver al panel del acuerdo")}
           </Link>
-          <span className="text-muted">
-            100 USDC = {formatUsdc(3n * USDC_UNIT, { lang })}{" "}
-            {t(lang, "platform", "plataforma")} /{" "}
-            {formatUsdc(48_500_000n, { lang })} dev /{" "}
-            {formatUsdc(48_500_000n, { lang })} op.
-          </span>
+          {footerSampleSplit && (
+            <span className="text-muted">
+              100 USDC = {formatUsdc(footerSampleSplit.fee, { lang })}{" "}
+              {t(lang, "platform", "plataforma")} /{" "}
+              {formatUsdc(footerSampleSplit.dev, { lang })} dev /{" "}
+              {formatUsdc(footerSampleSplit.operator, { lang })} op.
+            </span>
+          )}
         </div>
       </div>
     </NovateShell>

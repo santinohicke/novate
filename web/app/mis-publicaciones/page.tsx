@@ -15,6 +15,10 @@ import {
   type TermsFormState,
 } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
+import {
+  PaymentButtonPanel,
+  nonActivePaymentButtonReason,
+} from "../components/payment-button-builder";
 import { useUploadWallet } from "../lib/upload/use-upload-wallet";
 import { parseTransactionError } from "../lib/errors";
 import { t, useLanguage } from "../lib/i18n";
@@ -47,6 +51,7 @@ export default function MisPublicacionesPage() {
   const [editImage, setEditImage] = useState("");
   const [editTerms, setEditTerms] = useState<TermsFormState | null>(null);
   const [confirmCloseId, setConfirmCloseId] = useState<string | null>(null);
+  const [embedDealId, setEmbedDealId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const myListings = useMemo(() => {
@@ -268,30 +273,70 @@ export default function MisPublicacionesPage() {
                           <p className="text-xs text-muted">{deal.description}</p>
                         </div>
 
-                        <div className="flex flex-wrap gap-2">
-                          <Link
-                            href={`/acuerdo?id=${deal.id}`}
-                            className="rounded-xl border border-border-low bg-cream/60 px-3 py-2 text-xs font-semibold transition hover:bg-cream"
-                          >
-                            {t(lang, "View detail", "Ver detalle")}
-                          </Link>
-                          {deal.status === "Open" && !isEditing && (
-                            <button
-                              type="button"
-                              onClick={() => startEdit(deal)}
-                              className="cursor-pointer rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+                        <div className="flex flex-col items-end gap-1.5">
+                          <div className="flex flex-wrap gap-2">
+                            <Link
+                              href={`/acuerdo?id=${deal.id}`}
+                              className="rounded-xl border border-border-low bg-cream/60 px-3 py-2 text-xs font-semibold transition hover:bg-cream"
                             >
-                              {t(lang, "Edit listing", "Editar publicación")}
-                            </button>
-                          )}
-                          {deal.status === "Open" && !isConfirmingClose && (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmCloseId(deal.id)}
-                              className="cursor-pointer rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive transition hover:bg-destructive/20"
-                            >
-                              {t(lang, "Unpublish", "Despublicar")}
-                            </button>
+                              {t(lang, "View detail", "Ver detalle")}
+                            </Link>
+                            {deal.status === "Active" ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEmbedDealId((prev) =>
+                                    prev === deal.id ? null : deal.id
+                                  )
+                                }
+                                className="cursor-pointer rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+                              >
+                                {t(
+                                  lang,
+                                  "Copy payment button",
+                                  "Copiar botón de pago"
+                                )}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled
+                                title={nonActivePaymentButtonReason(
+                                  deal.status,
+                                  lang
+                                )}
+                                className="cursor-not-allowed rounded-xl border border-border-low bg-cream/40 px-3 py-2 text-xs font-semibold text-muted opacity-60"
+                              >
+                                {t(
+                                  lang,
+                                  "Copy payment button",
+                                  "Copiar botón de pago"
+                                )}
+                              </button>
+                            )}
+                            {deal.status === "Open" && !isEditing && (
+                              <button
+                                type="button"
+                                onClick={() => startEdit(deal)}
+                                className="cursor-pointer rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
+                              >
+                                {t(lang, "Edit listing", "Editar publicación")}
+                              </button>
+                            )}
+                            {deal.status === "Open" && !isConfirmingClose && (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmCloseId(deal.id)}
+                                className="cursor-pointer rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive transition hover:bg-destructive/20"
+                              >
+                                {t(lang, "Unpublish", "Despublicar")}
+                              </button>
+                            )}
+                          </div>
+                          {deal.status !== "Active" && (
+                            <p className="text-[11px] text-muted">
+                              {nonActivePaymentButtonReason(deal.status, lang)}
+                            </p>
                           )}
                         </div>
                       </div>
@@ -332,6 +377,10 @@ export default function MisPublicacionesPage() {
                           </p>
                         </div>
                       </div>
+
+                      {deal.status === "Active" && embedDealId === deal.id && (
+                        <PaymentButtonPanel dealId={deal.id} lang={lang} />
+                      )}
 
                       {isConfirmingClose && (
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 text-xs">
