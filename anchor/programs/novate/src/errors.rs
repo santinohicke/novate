@@ -56,4 +56,6 @@ pub enum NovateError {
     InvalidCategory,
     #[msg("El link de la imagen supera el máximo")]
     ImageUrlTooLong,
+    #[msg("La negociación es de una publicación anterior de este acuerdo")]
+    StaleNegotiation,
 }

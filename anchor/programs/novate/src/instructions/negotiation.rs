@@ -33,19 +33,27 @@ pub fn handle_open_negotiation(ctx: Context<OpenNegotiation>, terms: Terms) -> R
     negotiation.terms = terms;
     negotiation.last_offer_by = Party::Operator;
     negotiation.bump = ctx.bumps.negotiation;
+    negotiation.deal_created_slot = deal.created_slot;
     Ok(())
 }
 
 #[derive(Accounts)]
 pub struct CounterOffer<'info> {
     pub signer: Signer<'info>,
-    #[account(mut)]
+    /// Solo lectura: la contraoferta exige que el acuerdo siga Abierto y sea el mismo.
+    #[account(constraint = deal.status == DealStatus::Open @ NovateError::DealNotOpen)]
+    pub deal: Box<Account<'info, Deal>>,
+    #[account(mut, has_one = deal)]
     pub negotiation: Account<'info, Negotiation>,
 }
 
 /// La parte a la que le toca reemplaza la oferta con la suya. No toca la publicación.
 pub fn handle_counter_offer(ctx: Context<CounterOffer>, terms: Terms) -> Result<()> {
     let negotiation = &mut ctx.accounts.negotiation;
+    require!(
+        negotiation.deal_created_slot == ctx.accounts.deal.created_slot,
+        NovateError::StaleNegotiation
+    );
     let party = negotiation.require_turn(&ctx.accounts.signer.key())?;
     terms.validate()?;
     negotiation.terms = terms;
@@ -72,6 +80,10 @@ pub fn handle_accept_negotiation(ctx: Context<AcceptNegotiation>) -> Result<()> 
     negotiation.require_turn(&ctx.accounts.signer.key())?;
     let deal = &mut ctx.accounts.deal;
     require!(deal.status == DealStatus::Open, NovateError::DealNotOpen);
+    require!(
+        deal.created_slot == negotiation.deal_created_slot,
+        NovateError::StaleNegotiation
+    );
     let now = Clock::get()?.unix_timestamp;
     deal.set_terms(negotiation.terms.clone());
     deal.terms_version = deal
