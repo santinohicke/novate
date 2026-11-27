@@ -5,20 +5,20 @@ Novate is a hackathon project running on **Solana devnet with test USDC**. It ha
 The full internal review (in Spanish, with file and line evidence for every point) is in [`docs/sdd/changes/pulido/security-review.md`](docs/sdd/changes/pulido/security-review.md).
 
 ## Threat model
-**Assets:** USDC moving through each payment and buyout; the rules of each deal (split, target, streak, period, inactivity window, buyout price); the operating license (who is the operator of an `Active` deal); and the team's Cloudflare account, which must never generate a bill.
+**Assets:** USDC moving through each payment and buyout; the rules of each deal (split, target, streak, period, inactivity window, buyout price); the operating license (who is the operator of an `Active` deal); and the image storage in the team's Cloudflare account.
 
 **Actors we defend against:**
 - A **customer** trying to pay less than they appear to, or to redirect the split.
 - An **operator** trying to buy below the agreed price, keep the license without sales, or accept terms the dev never offered.
 - A **dev** trying to change terms after acceptance, take back the license while the operator meets the target, or reuse an old negotiation on a different listing.
-- **Anyone** calling instructions with forged accounts (wrong mint, wrong owner, fake deal) or abusing the upload endpoint to fill storage or exhaust the free tier.
+- **Anyone** calling instructions with forged accounts (wrong mint, wrong owner, fake deal) or abusing the upload endpoint to fill storage.
 
 **Trusted:** the Solana runtime, the SPL Token program, Anchor 1.2.1, Cloudflare Pages/R2/KV, and the program upgrade authority (see known limits).
 
 ## What was reviewed
 **Program** (`anchor/programs/novate/`): account validation, signers, PDAs and seeds, duplicate mutable accounts, arithmetic overflow, account closing and rent destination, CPIs to the Token program, that the program never holds funds, state transitions, negotiation turns and listing versioning.
 
-**Upload function** (`web/functions/`): signature verification and expiry, signature replay, per-wallet and per-IP limits, global caps, real file type, random file names, private bucket, and the zero-cost caps.
+**Upload function** (`web/functions/`): signature verification and expiry, signature replay, per-wallet and per-IP limits, global caps, real file type, random file names, private bucket, and the global storage caps.
 
 Main properties confirmed:
 - **No vault.** `pay` and `buyout` transfer with `transfer_checked` directly from the payer to the platform, the dev and the operator; the program owns no token account.
@@ -38,7 +38,7 @@ Main properties confirmed:
 | S5 | Non-blocking | Extreme agreed terms (`multiplier = u64::MAX`, `inactivity_secs = i64::MAX`, `threshold = 0`) are allowed and can make later instructions fail with `MathOverflow`. | Accepted: both parties must agree to those terms. Bounds in the front end are on the roadmap. |
 | S6 | Non-blocking | The program is upgradeable with a single upgrade authority. | Known limit (see below). |
 | S7 | Non-blocking | An upload signature can be replayed within its 5-minute window. | Accepted: it only consumes that wallet's own quota (5/hour); no cost or funds at risk. |
-| S8 | Non-blocking | KV counters are not atomic, and any fresh keypair can sign uploads. | Accepted: global caps sit far below the free tier and KV failures fail closed, so the worst case is uploads being disabled, never a bill. |
+| S8 | Non-blocking | KV counters are not atomic, and any fresh keypair can sign uploads. | Accepted: global caps bound total storage and KV failures fail closed, so the worst case is uploads being disabled. |
 | S9 | Non-blocking | A query string in `GET /api/image/<id>` bypassed the edge cache, causing extra R2 reads. | **Fixed:** the cache key drops the query string; non-GET methods return 405. |
 | S10 | Non-blocking | Some negative-path tests are missing (buyout with wrong treasury/mint, `threshold = 0`). | Logged as pending work. |
 

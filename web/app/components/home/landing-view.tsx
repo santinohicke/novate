@@ -132,7 +132,7 @@ export function LandingView() {
         <section className="relative">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 inset-x-0 h-[440px] bg-hero-glow"
+            className="pointer-events-none absolute -top-40 inset-x-0 md:-inset-x-16 h-[620px] bg-hero-glow"
           />
           <div className="relative space-y-7">
             <h1 className="text-hero max-w-4xl font-bold text-foreground">

@@ -25,14 +25,14 @@
 
   /* Glow del hero (lima #D9F99D 35% + durazno #FED7AA 25%, muy difuso) */
   --glow: radial-gradient(
-      ellipse 65% 50% at 24% 8%,
-      rgb(217 249 157 / 0.35),
-      transparent 70%
+      ellipse 55% 55% at 32% 42%,
+      rgb(217 249 157 / 0.4),
+      transparent 72%
     ),
     radial-gradient(
-      ellipse 60% 45% at 78% 12%,
-      rgb(254 215 170 / 0.25),
-      transparent 70%
+      ellipse 50% 50% at 72% 38%,
+      rgb(254 215 170 / 0.3),
+      transparent 72%
     );
 
   /* Header en burbuja */
@@ -115,9 +115,9 @@
 
   /* Glow del hero en oscuro (lima #BEF264 al 8%) */
   --glow: radial-gradient(
-    ellipse 70% 50% at 50% 8%,
-    rgb(190 242 100 / 0.08),
-    transparent 70%
+    ellipse 60% 55% at 45% 42%,
+    rgb(190 242 100 / 0.1),
+    transparent 72%
   );
 
   --header-glass: rgb(23 24 21 / 0.9);
@@ -264,6 +264,9 @@
 
 .bg-hero-glow {
   background-image: var(--glow);
+  /* Desvanece todos los bordes de la caja: el brillo nunca muestra un rectángulo */
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 35%, transparent 100%);
 }
 
 @keyframes novate-sheet-in {

@@ -30,7 +30,7 @@ Nadie tiene que confiar en nadie: las reglas son código público y verificable.
 - **Precio de compra** pactado al crear: fijo, por niveles (hasta 5 tramos `[min, max)`) o múltiplo del ingreso mensual (promedio de la racha que habilitó la compra). Se fija al habilitarse la compra.
 - **Compra forzosa:** con la compra habilitada no hay reversión, y la parte del operador de cada cobro paga el precio hasta completarlo.
 - **Front** en Next.js con `@solana/kit`, Wallet Standard y un cliente TypeScript generado con Codama desde el IDL. Secciones: Explorar (con buscador y filtros), Mis publicaciones, Mis negociaciones y Mis acuerdos; inglés y español.
-- **Portadas:** se suben a Cloudflare R2 (bucket privado) por una función de Pages (`/api/upload`) que exige la firma de la wallet, limita 5 subidas por hora por wallet y 20 por día por IP, acepta solo JPG/PNG/WebP de hasta 1 MB y tiene topes duros por debajo del plan gratuito (costo cero).
+- **Portadas:** se suben a Cloudflare R2 (bucket privado) por una función de Pages (`/api/upload`) que exige la firma de la wallet, limita 5 subidas por hora por wallet y 20 por día por IP, acepta solo JPG/PNG/WebP de hasta 1 MB y tiene topes globales de almacenamiento.
 - **Tests**: 65 tests en Rust con LiteSVM (cada criterio de aceptación del intent tiene el suyo, con viaje en el tiempo sobre el reloj del cluster).
 - **Seguridad:** revisión documentada en [SECURITY.md](SECURITY.md) (en inglés).
 - Red: **devnet** con USDC de prueba. Program ID: `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv`.
@@ -83,6 +83,7 @@ Para la demo local, levantá Surfpool (`surfpool start --offline --no-deploy`) y
 ## Equipo
 - Santino Hickethier: backend y program.
 - Agustín Bravo: diseño y front.
+- Santiago Longarini.
 
 ## Licencia
 MIT

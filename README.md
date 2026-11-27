@@ -90,14 +90,7 @@ Next.js **static export** (`output: "export"`) with `@solana/kit`, Wallet Standa
 Cover images are the only off-chain data. `POST /api/upload` (in `web/functions/`) requires a message signed by the wallet (Ed25519, valid for 5 minutes), accepts only real JPG/PNG/WebP files (checked by magic bytes) up to 1 MB, stores them in a **private** R2 bucket under random UUID names, and enforces limits in KV: 5 uploads per hour per wallet, 20 per day per IP, 10,000 per month and 1 GB in total. `GET /api/image/<id>` is the only way to read an image, with immutable caching. The deal stores only the image URL.
 
 ## Security
-The program and the upload function were reviewed against the Solana security checklist (account validation, signers, PDAs, duplicate mutable accounts, overflow, account closing, token CPIs, state transitions, negotiation turns and versioning; signature expiry, replay, rate limits, file type and zero-cost caps). One blocking issue was found and fixed with a regression test: an old negotiation could be accepted on a deal re-created with the same `deal_id`. Details, threat model and known limits are in **[SECURITY.md](SECURITY.md)**.
-
-## Zero-cost design
-A team rule: nothing in this project can ever generate a bill.
-- Static front end on Cloudflare Pages (free plan).
-- R2 bucket is private (no public URL, no custom domain); images are served only through the function.
-- Hard caps in code well below the free tiers (10,000 uploads/month, 1 GB total), and KV failures **fail closed** (the upload is rejected instead of continuing).
-- The program runs on devnet with a test USDC mint we created.
+The program and the upload function were reviewed against the Solana security checklist (account validation, signers, PDAs, duplicate mutable accounts, overflow, account closing, token CPIs, state transitions, negotiation turns and versioning; signature expiry, replay, rate limits, file type and storage caps). One blocking issue was found and fixed with a regression test: an old negotiation could be accepted on a deal re-created with the same `deal_id`. Details, threat model and known limits are in **[SECURITY.md](SECURITY.md)**.
 
 ## Tests
 **65 tests** in Rust with **LiteSVM** (`anchor/programs/novate/tests/`), with time travel on the cluster clock to test periods, streaks, inactivity and buyouts. Every acceptance criterion of the intent has its own test, and every security fix in the program has a regression test.
@@ -175,6 +168,7 @@ A dev can sell from their own site without writing code. In **My Listings** (or 
 ## Team
 - Santino Hickethier: backend and program.
 - Agustín Bravo: design and front end.
+- Santiago Longarini.
 
 ## License
 [MIT](LICENSE)
