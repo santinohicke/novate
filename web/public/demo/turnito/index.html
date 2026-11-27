@@ -4,33 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Turnito · Proyecto de ejemplo · Novate</title>
+<title>Turnito · Turnos para tu barbería</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: light dark; --bg:#FBF8F3; --fg:#16150F; --muted:#5C5A52; --card:#FFFFFF; --border:#ECE6DC; --ink:#3F6212; --accent:#C6F24E; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0E0F0C; --fg:#F4F2EC; --muted:#A3A199; --card:#171815; --border:#2A2B25; --ink:#C6F24E; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }
-  .notice { border:1px solid var(--border); background:var(--card); border-radius:16px; padding:14px 16px; color:var(--muted); font-size:15px; }
-  .notice strong { color:var(--fg); }
-  .cover { width:100%; aspect-ratio:16/9; border-radius:16px; background:var(--border); object-fit:cover; display:block; margin:24px 0; }
-  h1 { font-size: clamp(2.25rem, 7vw, 3.5rem); line-height:1.05; letter-spacing:-0.025em; margin:8px 0 12px; }
-  .chip { display:inline-block; border:1px solid var(--border); border-radius:999px; padding:2px 12px; font-size:14px; color:var(--muted); }
-  p.lead { font-size:18px; margin: 0 0 8px; }
-  p.en { color:var(--muted); }
-  a.back { display:inline-flex; align-items:center; min-height:44px; margin-top:24px; padding:0 20px; border-radius:999px; background:var(--accent); color:#16150F; font-weight:600; text-decoration:none; }
-  a.back:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+  :root { --sun:#FFC83D; --ink:#141414; --paper:#FFFBF0; --muted:#4D4A42; --line:#141414; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.55 "Bricolage Grotesque", system-ui, sans-serif; color:var(--ink); background:var(--paper); }
+  .demo { background:var(--ink); color:#F3EEDD; font-size:14px; text-align:center; padding:8px 16px; }
+  .demo a { color:var(--sun); font-weight:800; }
+  header { max-width:1120px; margin:0 auto; padding:20px; display:flex; justify-content:space-between; align-items:center; }
+  .logo { font-weight:800; font-size:26px; letter-spacing:-0.02em; }
+  .logo b { background:var(--sun); padding:0 6px; border-radius:6px; }
+  .badge { border:2px solid var(--line); border-radius:999px; padding:4px 14px; font-weight:500; font-size:15px; }
+  .hero { max-width:1120px; margin:0 auto; padding:40px 20px 56px; display:grid; grid-template-columns:1.2fr 0.8fr; gap:40px; align-items:center; }
+  h1 { font-size:clamp(2.6rem, 7vw, 5rem); line-height:0.98; letter-spacing:-0.03em; margin:0 0 20px; font-weight:800; }
+  .lead { font-size:19px; color:var(--muted); max-width:34ch; margin:0 0 28px; }
+  .btn { display:inline-flex; align-items:center; min-height:52px; padding:0 26px; background:var(--ink); color:var(--sun); border-radius:14px; font-weight:800; text-decoration:none; font-size:18px; }
+  .btn:focus-visible { outline:3px solid var(--sun); outline-offset:3px; box-shadow:0 0 0 6px var(--ink); }
+  .cal { background:var(--sun); border:2px solid var(--line); border-radius:24px; padding:20px; box-shadow:8px 8px 0 var(--ink); }
+  .cal h2 { margin:0 0 12px; font-size:20px; }
+  .slot { display:flex; justify-content:space-between; align-items:center; background:var(--paper); border:2px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:10px; font-weight:500; }
+  .slot.taken { opacity:.75; text-decoration:line-through; }
+  .slot b { font-weight:800; }
+  .stats { max-width:1120px; margin:0 auto; padding:0 20px 64px; display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+  .stat { border:2px solid var(--line); border-radius:20px; padding:22px; background:#fff; }
+  .stat h3 { margin:0 0 6px; font-size:22px; }
+  .stat p { margin:0; color:var(--muted); }
+  footer { max-width:1120px; margin:0 auto; padding:0 20px 32px; color:var(--muted); font-size:14px; }
+  @media (max-width: 820px) { .hero { grid-template-columns:1fr; } .stats { grid-template-columns:1fr; } .badge { display:none; } }
 </style>
 </head>
 <body>
+<div class="demo" role="note">Proyecto <strong>ficticio</strong> de ejemplo para la demo de Novate. No es un producto real. <a href="https://novate.pages.dev/explorar">Ver en Novate</a></div>
+<header><div class="logo"><b>Turn</b>ito</div><span class="badge">App para Android e iPhone (ejemplo)</span></header>
 <main>
-  <p class="notice"><strong>Proyecto ficticio de ejemplo.</strong> No es un producto real: lo creamos para mostrar cómo funciona Novate en la demo de la Dev3pack Global Hackathon (devnet, USDC de prueba).<br><span lang="en">Fictional demo project, created to showcase Novate. Not a real product.</span></p>
-  <img class="cover" src="/demo/img/turnito.webp" alt="Portada de Turnito" width="1280" height="720" onerror="this.removeAttribute('src')">
-  <span class="chip">App móvil</span>
-  <h1>Turnito</h1>
-  <p class="lead">App de turnos para barberías y peluquerías de barrio: turnos online, recordatorios por WhatsApp y control de ausencias.</p>
-  <p class="en" lang="en">Booking app for neighborhood barbershops and salons: online slots, reminders by WhatsApp and no-show tracking.</p>
-  <a class="back" href="https://novate.pages.dev/explorar">Ver en Novate</a>
+  <div class="hero">
+    <div>
+      <h1>Menos llamadas. Más cortes.</h1>
+      <p class="lead">Turnos online para barberías y peluquerías de barrio. Tus clientes reservan solos y les llega el recordatorio por WhatsApp.</p>
+      <a class="btn" href="https://novate.pages.dev/explorar">Ver el proyecto en Novate</a>
+    </div>
+    <div class="cal" aria-label="Agenda de ejemplo">
+      <h2>Sábado 28 · Barbería El Tano</h2>
+      <div class="slot taken"><span>10:00 · Corte</span><b>Reservado</b></div>
+      <div class="slot taken"><span>10:30 · Corte y barba</span><b>Reservado</b></div>
+      <div class="slot"><span>11:00 · Corte</span><b>Libre</b></div>
+      <div class="slot"><span>11:30 · Barba</span><b>Libre</b></div>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><h3>Reservas 24/7</h3><p>Un link en tu Instagram y listo: los clientes eligen día y hora sin escribirte.</p></div>
+    <div class="stat"><h3>Recordatorios</h3><p>Aviso por WhatsApp el día anterior, con un botón para confirmar o cancelar.</p></div>
+    <div class="stat"><h3>Control de ausencias</h3><p>Si alguien falta seguido, lo ves marcado y podés pedirle una seña.</p></div>
+  </div>
 </main>
+<footer>Turnito es un proyecto ficticio creado para mostrar Novate en la Dev3pack Global Hackathon 2026. La barbería del ejemplo es inventada.</footer>
 </body>
 </html>

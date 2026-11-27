@@ -4,33 +4,75 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Facturín API · Proyecto de ejemplo · Novate</title>
+<title>Facturín API · Facturas electrónicas con un POST</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: light dark; --bg:#FBF8F3; --fg:#16150F; --muted:#5C5A52; --card:#FFFFFF; --border:#ECE6DC; --ink:#3F6212; --accent:#C6F24E; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0E0F0C; --fg:#F4F2EC; --muted:#A3A199; --card:#171815; --border:#2A2B25; --ink:#C6F24E; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }
-  .notice { border:1px solid var(--border); background:var(--card); border-radius:16px; padding:14px 16px; color:var(--muted); font-size:15px; }
-  .notice strong { color:var(--fg); }
-  .cover { width:100%; aspect-ratio:16/9; border-radius:16px; background:var(--border); object-fit:cover; display:block; margin:24px 0; }
-  h1 { font-size: clamp(2.25rem, 7vw, 3.5rem); line-height:1.05; letter-spacing:-0.025em; margin:8px 0 12px; }
-  .chip { display:inline-block; border:1px solid var(--border); border-radius:999px; padding:2px 12px; font-size:14px; color:var(--muted); }
-  p.lead { font-size:18px; margin: 0 0 8px; }
-  p.en { color:var(--muted); }
-  a.back { display:inline-flex; align-items:center; min-height:44px; margin-top:24px; padding:0 20px; border-radius:999px; background:var(--accent); color:#16150F; font-weight:600; text-decoration:none; }
-  a.back:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+  :root { --bg:#FAFAFC; --ink:#18162B; --muted:#55526B; --line:#E4E2EE; --violet:#5B3DF5; --violet-dark:#4326D6; --code:#14121F; --code-fg:#E7E5F5; --str:#9EE6B8; --key:#B9A8FF; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.6 "IBM Plex Sans", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  .demo { background:#EEEAFE; color:#3A2B8F; font-size:14px; text-align:center; padding:8px 16px; }
+  .demo a { font-weight:700; color:#2A1C7A; }
+  header { max-width:1120px; margin:0 auto; padding:18px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); }
+  .logo { font-weight:700; font-size:20px; }
+  .logo code { font-family:"IBM Plex Mono", monospace; color:var(--violet); font-size:15px; margin-left:6px; }
+  nav a { color:var(--muted); text-decoration:none; margin-left:22px; font-weight:500; }
+  main { max-width:1120px; margin:0 auto; padding:56px 20px; display:grid; grid-template-columns:0.9fr 1.1fr; gap:48px; align-items:start; }
+  h1 { font-size:clamp(2.1rem, 4.8vw, 3.3rem); line-height:1.08; letter-spacing:-0.02em; margin:0 0 16px; }
+  .lead { color:var(--muted); font-size:18px; margin:0 0 26px; max-width:38ch; }
+  .btn { display:inline-flex; align-items:center; min-height:46px; padding:0 20px; border-radius:8px; background:var(--violet-dark); color:#fff; font-weight:700; text-decoration:none; }
+  .btn:focus-visible, nav a:focus-visible { outline:3px solid var(--violet); outline-offset:3px; }
+  dl { margin:32px 0 0; display:grid; grid-template-columns:auto 1fr; gap:10px 16px; font-size:15px; }
+  dt { font-weight:700; } dd { margin:0; color:var(--muted); }
+  .code { background:var(--code); color:var(--code-fg); border-radius:14px; overflow:hidden; font:14px/1.7 "IBM Plex Mono", ui-monospace, monospace; }
+  .tabs { display:flex; gap:4px; padding:10px 12px 0; background:#1C1A2B; }
+  .tabs span { padding:6px 12px; border-radius:8px 8px 0 0; color:#A6A2C2; }
+  .tabs span.on { background:var(--code); color:#fff; }
+  pre { margin:0; padding:18px 20px; overflow-x:auto; }
+  .k { color:var(--key); } .s { color:var(--str); } .c { color:#8C88A8; }
+  .resp { border-top:1px solid #2A2740; }
+  .resp b { color:#7EE2A0; font-weight:500; }
+  .features { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,1fr); gap:24px; padding-top:24px; border-top:1px solid var(--line); }
+  .features h3 { margin:0 0 4px; font-size:17px; }
+  .features p { margin:0; color:var(--muted); font-size:15px; }
+  footer { max-width:1120px; margin:0 auto; padding:0 20px 32px; color:var(--muted); font-size:14px; }
+  @media (max-width: 880px) { main, .features { grid-template-columns:1fr; } nav { display:none; } }
 </style>
 </head>
 <body>
+<div class="demo" role="note">Proyecto <strong>ficticio</strong> de ejemplo para la demo de Novate. La API no existe. <a href="https://novate.pages.dev/explorar">Ver en Novate</a></div>
+<header><div class="logo">Facturín<code>/api</code></div><nav aria-label="Principal"><a href="#docs">Docs</a><a href="#precios">Precios</a></nav></header>
 <main>
-  <p class="notice"><strong>Proyecto ficticio de ejemplo.</strong> No es un producto real: lo creamos para mostrar cómo funciona Novate en la demo de la Dev3pack Global Hackathon (devnet, USDC de prueba).<br><span lang="en">Fictional demo project, created to showcase Novate. Not a real product.</span></p>
-  <img class="cover" src="/demo/img/facturin.webp" alt="Portada de Facturín API" width="1280" height="720" onerror="this.removeAttribute('src')">
-  <span class="chip">API</span>
-  <h1>Facturín API</h1>
-  <p class="lead">API REST simple para emitir facturas electrónicas argentinas desde cualquier app: un endpoint, sandbox incluido y documentación en español e inglés.</p>
-  <p class="en" lang="en">Simple REST API to issue Argentine e-invoices from any app: one endpoint, sandbox included, docs in Spanish and English.</p>
-  <a class="back" href="https://novate.pages.dev/explorar">Ver en Novate</a>
+  <div>
+    <h1>Facturas electrónicas argentinas con un solo POST.</h1>
+    <p class="lead">Una API REST simple para emitir facturas A, B y C desde tu app, sin pelearte con certificados ni servicios SOAP.</p>
+    <a class="btn" href="https://novate.pages.dev/explorar">Ver el proyecto en Novate</a>
+    <dl id="precios">
+      <dt>Sandbox</dt><dd>Gratis, sin límite, con datos de prueba.</dd>
+      <dt>Producción</dt><dd>Por factura emitida, sin abono mensual (ejemplo).</dd>
+      <dt>Docs</dt><dd>En español e inglés, con ejemplos en Node, Python y PHP.</dd>
+    </dl>
+  </div>
+  <div class="code" id="docs" aria-label="Ejemplo de uso de la API">
+    <div class="tabs"><span class="on">curl</span><span>Node</span><span>Python</span></div>
+<pre tabindex="0"><span class="c"># Emitir una factura B (ejemplo)</span>
+curl -X POST https://api.facturin.example/v1/facturas \
+  -H <span class="s">"Authorization: Bearer sk_test_…"</span> \
+  -d <span class="s">'{
+    "tipo": "B",
+    "cliente": { "dni": "30111222" },
+    "items": [{ "detalle": "Corte de pelo", "importe": 12000 }]
+  }'</span></pre>
+<pre class="resp" tabindex="0"><b>201 Created</b>
+{ <span class="k">"numero"</span>: <span class="s">"0001-00000042"</span>, <span class="k">"cae"</span>: <span class="s">"74123456789012"</span>, <span class="k">"pdf"</span>: <span class="s">"https://…/0001-00000042.pdf"</span> }</pre>
+  </div>
+  <div class="features">
+    <div><h3>Un endpoint</h3><p>Mandás los datos de la venta y te devuelve el número, el CAE y el PDF.</p></div>
+    <div><h3>Webhooks</h3><p>Te avisamos cuando la factura queda autorizada o si algo falló.</p></div>
+    <div><h3>Sandbox de verdad</h3><p>Probás todo el flujo con datos de prueba antes de facturar en serio.</p></div>
+  </div>
 </main>
+<footer>Facturín es un proyecto ficticio creado para mostrar Novate en la Dev3pack Global Hackathon 2026. El dominio <code>api.facturin.example</code> es de ejemplo.</footer>
 </body>
 </html>
