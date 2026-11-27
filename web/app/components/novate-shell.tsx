@@ -60,7 +60,7 @@ function LanguageSwitch({
         type="button"
         onClick={() => setLang("en")}
         aria-pressed={lang === "en"}
-        className={`relative min-h-8 cursor-pointer rounded-full px-2.5 py-1 transition-colors duration-150 after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] motion-reduce:transition-none ${
+        className={`relative min-h-8 min-w-11 cursor-pointer rounded-full px-2.5 py-1 transition-colors duration-150 after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] motion-reduce:transition-none ${
           lang === "en"
             ? "bg-accent text-accent-foreground"
             : "text-muted-foreground hover:text-foreground"
@@ -72,7 +72,7 @@ function LanguageSwitch({
         type="button"
         onClick={() => setLang("es")}
         aria-pressed={lang === "es"}
-        className={`relative min-h-8 cursor-pointer rounded-full px-2.5 py-1 transition-colors duration-150 after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] motion-reduce:transition-none ${
+        className={`relative min-h-8 min-w-11 cursor-pointer rounded-full px-2.5 py-1 transition-colors duration-150 after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] motion-reduce:transition-none ${
           lang === "es"
             ? "bg-accent text-accent-foreground"
             : "text-muted-foreground hover:text-foreground"

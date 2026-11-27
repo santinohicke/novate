@@ -44,6 +44,7 @@ export function ProjectCard({ deal, lang }: { deal: Deal; lang: AppLang }) {
   return (
     <Link
       href={`/acuerdo?id=${deal.id}`}
+      aria-labelledby={`deal-card-title-${deal.id}`}
       className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground transition-[transform,box-shadow,border-color] duration-[180ms] ease-out hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[var(--shadow-card-hover)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
       <div className="relative aspect-video w-full overflow-hidden border-b border-border bg-surface">
@@ -74,7 +75,9 @@ export function ProjectCard({ deal, lang }: { deal: Deal; lang: AppLang }) {
       <div className="flex flex-1 flex-col justify-between gap-4 p-5">
         <div className="space-y-3">
           <div className="flex items-start justify-between gap-2.5">
-            <h3 className="min-w-0 flex-1 truncate font-display text-lg font-semibold tracking-tight text-foreground group-hover:underline">
+            <h3
+              id={`deal-card-title-${deal.id}`}
+              className="min-w-0 flex-1 truncate font-display text-lg font-semibold tracking-tight text-foreground group-hover:underline">
               {deal.productName}
             </h3>
             <Chip size="sm">{categoryLabel(deal.category, lang)}</Chip>

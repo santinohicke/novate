@@ -31,7 +31,10 @@ export function SigningStatusBanner({
   lang: AppLang;
   className?: string;
 }) {
-  if (phase === "idle") return null;
+  if (phase === "idle") {
+    // Región en vivo siempre montada para que los lectores de pantalla anuncien el cambio de fase.
+    return <div role="status" aria-live="polite" className="sr-only" />;
+  }
 
   const isWaiting = phase === "awaiting_signature";
 
