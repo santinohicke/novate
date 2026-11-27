@@ -21,11 +21,36 @@ Nadie tiene que confiar en nadie: las reglas son código público y verificable.
 
 ## Cómo funciona (técnico)
 - **Program** en Rust con Anchor: `create_deal`, `accept_deal`, `pay`, `buyout` y `revert`.
-- **Front** en Next.js con wallet adapter.
-- Desplegado en **devnet** con USDC de prueba. Program ID: `PENDIENTE`.
+- **Program** sin bóveda: cada cobro se transfiere directo (`transfer_checked`) a la plataforma, al dev y al operador. Aritmética entera con overflow chequeado; el resto de redondeo va al dev.
+- **Períodos** que se cierran solos en el siguiente cobro, compra o reversión (sin crons).
+- **Precio de compra** pactado al crear: fijo, por niveles (hasta 5 tramos `[min, max)`) o múltiplo del ingreso mensual (promedio de la racha que habilitó la compra).
+- **Front** en Next.js con `@solana/kit`, Wallet Standard y un cliente TypeScript generado con Codama desde el IDL.
+- **Tests**: 31 tests en Rust con LiteSVM (cada criterio de aceptación del intent tiene el suyo, con viaje en el tiempo sobre el reloj del cluster).
+- Red: **devnet** con USDC de prueba. Program ID: `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv`.
 
 ## Probarlo
-`PENDIENTE (T1/T4)`: instalación, tests y demo local.
+Requisitos: Rust estable, Solana CLI 4.1.x, Anchor CLI 1.2.1, Node 22+ (en Windows, la toolchain de Solana corre en WSL).
+
+```bash
+# Program: build y tests (31 tests con LiteSVM)
+cd anchor
+anchor build
+anchor test
+
+# Front
+cd web
+npm install
+npm run codama:js   # genera el cliente TS desde anchor/target/idl/novate.json
+npm run dev         # http://localhost:3000 (variables en web/.env.example)
+
+# Demo de punta a punta (crear, aceptar, 3 períodos de cobros, comprar y revertir)
+cd scripts
+npm install
+CLUSTER=localnet PERIOD_SECS=10 INACTIVITY_SECS=10 npx tsx setup.ts   # USDC de prueba y wallets
+CLUSTER=localnet PERIOD_SECS=10 INACTIVITY_SECS=10 npx tsx demo.ts
+```
+
+Para la demo local, levantá Surfpool (`surfpool start --offline --no-deploy`) y desplegá `anchor/target/deploy/novate.so` con `solana program deploy`. Los scripts leen las keypairs de `~/.config/solana/` (`id.json` paga) y de `~/.config/solana/novate/` (`dev`, `operator`, `payer`); se configuran con `KEYS_DIR`. Con `CLUSTER=devnet` corren contra devnet.
 
 ## Qué es on-chain y qué no
 - On-chain: la plata (cada cobro y su división), la licencia de operación y las reglas de compra y reversión.
