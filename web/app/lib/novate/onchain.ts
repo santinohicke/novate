@@ -41,20 +41,26 @@ import type { SolanaClient } from "../solana-client";
 import {
   calculateBuyout,
   calculatePaymentSplit,
+  isValidCategory,
   utf8ByteLength,
-  validatePriceFormula,
+  validateNegotiableTerms,
 } from "./math";
 import type {
   BuyoutBreakdown,
   CreateDealInput,
   Deal,
+  DealCategory,
   DealStatus,
+  Negotiation,
   NovateClient,
   PaymentSplit,
   PriceFormula,
 } from "./types";
 
 const SYSTEM_PROGRAM_ADDRESS = "11111111111111111111111111111111";
+
+const REQUIRES_UPDATED_PROGRAM =
+  "Esta operación requiere program actualizado (regenerar cliente Codama tras T1).";
 
 type SendInstructionsFn = (params: {
   instructions: readonly Instruction[];
@@ -110,16 +116,30 @@ function toProgramPriceFormula(formula: PriceFormula) {
   }
 }
 
+type OptionalExtendedCodamaFields = {
+  description?: string;
+  category?: number;
+  imageUrl?: string;
+  termsVersion?: number;
+};
+
 export function mapOnchainDeal(account: Account<CodamaDeal>): Deal {
   const { data } = account;
+  const ext = data as CodamaDeal & OptionalExtendedCodamaFields;
   const status = mapStatus(data.status);
   const monthlyRevenue = data.buyoutUnlocked ? data.monthlyRevenue : null;
+  const rawCategory = ext.category ?? 5;
+  const category: DealCategory = isValidCategory(rawCategory) ? rawCategory : 5;
 
   const deal: Deal = {
     id: account.address,
     dealId: data.dealId,
     productName: data.name,
     productUrl: data.url,
+    description: ext.description ?? "",
+    category,
+    imageUrl: ext.imageUrl ?? "",
+    termsVersion: ext.termsVersion ?? 1,
     dev: data.dev,
     operator:
       data.operator === SYSTEM_PROGRAM_ADDRESS ? null : data.operator,
@@ -229,7 +249,7 @@ export async function listOnchainDeals(
       const decoded = decodeDeal(encoded);
       deals.push(mapOnchainDeal(decoded));
     } catch {
-      // Ignora cuentas malformadas o incompatibles (W011).
+      // Cuentas viejas que no decodifiquen se saltean sin romper la página.
     }
   }
 
@@ -244,11 +264,25 @@ export async function fetchOnchainDeal(
   id: string
 ): Promise<Deal | null> {
   if (!isAddress(id)) return null;
-  const maybe = await fetchMaybeDeal(rpc, address(id), {
-    commitment: "confirmed",
-  });
-  if (!maybe.exists) return null;
-  return mapOnchainDeal(maybe);
+  try {
+    const maybe = await fetchMaybeDeal(rpc, address(id), {
+      commitment: "confirmed",
+    });
+    if (!maybe.exists) return null;
+    return mapOnchainDeal(maybe);
+  } catch {
+    return null;
+  }
+}
+
+export async function listOnchainNegotiationsForWallet(
+  rpc: SolanaClient["rpc"],
+  walletAddress: string
+): Promise<Negotiation[]> {
+  void rpc;
+  void walletAddress;
+  // Se conecta cuando el cliente Codama incluya la cuenta Negotiation tras T1.
+  return [];
 }
 
 export function createOnchainNovateClient({
@@ -286,37 +320,15 @@ export function createOnchainNovateClient({
       }
       if (!url || utf8ByteLength(url) > 128) {
         throw new Error(
-          "La URL del producto es obligatoria y debe tener hasta 128 bytes."
+          "El link del producto es obligatorio y debe tener hasta 128 bytes."
         );
       }
       if (!isAddress(mintText)) {
         throw new Error("El mint del token USDC no es una dirección válida.");
       }
-      if (input.splitDevBps < 0 || input.splitDevBps > 10_000) {
-        throw new Error("El reparto para el dev debe estar entre 0% y 100%.");
-      }
-      if (input.threshold <= 0n) {
-        throw new Error("La meta por período debe ser mayor a 0 USDC.");
-      }
-      if (!Number.isInteger(input.requiredStreak) || input.requiredStreak < 1) {
-        throw new Error(
-          "La cantidad de períodos seguidos debe ser al menos 1."
-        );
-      }
-      if (!Number.isInteger(input.periodSecs) || input.periodSecs <= 0) {
-        throw new Error("La duración del período debe ser mayor a 0 segundos.");
-      }
-      if (
-        !Number.isInteger(input.inactivitySecs) ||
-        input.inactivitySecs <= 0
-      ) {
-        throw new Error(
-          "El plazo máximo sin ventas debe ser mayor a 0 segundos."
-        );
-      }
-      const formulaError = validatePriceFormula(input.priceFormula);
-      if (formulaError) {
-        throw new Error(formulaError);
+      const termsErr = validateNegotiableTerms(input);
+      if (termsErr) {
+        throw new Error(termsErr);
       }
 
       const dealId = BigInt(Date.now());
@@ -349,6 +361,14 @@ export function createOnchainNovateClient({
       return { deal, signature };
     },
 
+    async updateTerms() {
+      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    },
+
+    async closeDeal() {
+      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    },
+
     async acceptDeal(id: string) {
       const activeSigner = requireSigner();
       if (!isAddress(id)) {
@@ -357,7 +377,9 @@ export function createOnchainNovateClient({
       const dealAddr = address(id);
       const current = await fetchDeal(rpc, dealAddr);
       if (current.data.dev === activeSigner.address) {
-        throw new Error("El operador tiene que ser una wallet distinta del dev.");
+        throw new Error(
+          "El operador tiene que ser una wallet distinta del dev."
+        );
       }
       const ix = getAcceptDealInstruction({
         operator: activeSigner,
@@ -527,6 +549,30 @@ export function createOnchainNovateClient({
       const deal = mapOnchainDeal(fetched);
       await onMutated?.(deal.id);
       return { deal, signature };
+    },
+
+    async listNegotiationsForWallet(walletAddress: string) {
+      return listOnchainNegotiationsForWallet(rpc, walletAddress);
+    },
+
+    async getNegotiation() {
+      return null;
+    },
+
+    async openNegotiation() {
+      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    },
+
+    async counterOffer() {
+      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    },
+
+    async acceptNegotiation() {
+      throw new Error(REQUIRES_UPDATED_PROGRAM);
+    },
+
+    async closeNegotiation() {
+      throw new Error(REQUIRES_UPDATED_PROGRAM);
     },
   };
 }

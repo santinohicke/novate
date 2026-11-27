@@ -5,11 +5,13 @@ import { useWallet } from "../lib/wallet/context";
 import { useBalance } from "../lib/hooks/use-balance";
 import { lamportsToSolString } from "../lib/lamports";
 import { ellipsify } from "../lib/explorer";
+import { t, useLanguage } from "../lib/i18n";
 import { useCluster } from "./cluster-context";
 
 export function WalletButton() {
   const { connectors, connect, disconnect, wallet, status, error } =
     useWallet();
+  const { lang } = useLanguage();
 
   const { getExplorerUrl } = useCluster();
   const [isOpen, setIsOpen] = useState(false);
@@ -47,19 +49,29 @@ export function WalletButton() {
           onClick={() => (isOpen ? close() : open())}
           className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90"
         >
-          Conectar wallet
+          {t(lang, "Connect wallet", "Conectar wallet")}
         </button>
 
         {isOpen && (
-          <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-border-low bg-card p-3 shadow-lg">
-            <p className="mb-2 text-xs font-medium text-muted">
-              Elegí una wallet (Solana)
+          <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-border-low bg-card p-3 shadow-lg">
+            <p className="mb-1 text-xs font-semibold text-foreground">
+              {t(lang, "Choose a Solana wallet", "Elegí una wallet (Solana)")}
+            </p>
+            <p className="mb-2.5 text-[11px] leading-snug text-muted">
+              {t(
+                lang,
+                "Connecting your wallet is your login — no account or password needed.",
+                "Conectar tu wallet es tu inicio de sesión: no necesitás cuenta ni contraseña."
+              )}
             </p>
             <div className="space-y-1">
               {connectors.length === 0 ? (
                 <p className="rounded-lg bg-cream/60 px-3 py-2 text-xs text-muted">
-                  No se detectó una extensión compatible (Phantom, Solflare,
-                  Backpack). Podés usar los roles de simulación abajo.
+                  {t(
+                    lang,
+                    "No compatible extension detected (Phantom, Solflare, Backpack). In mock mode you can use the demo roles below.",
+                    "No se detectó una extensión compatible (Phantom, Solflare, Backpack). En modo demo podés usar los roles abajo."
+                  )}
                 </p>
               ) : (
                 connectors.map((connector) => (
@@ -91,7 +103,9 @@ export function WalletButton() {
               )}
             </div>
             {status === "connecting" && (
-              <p className="mt-2 text-xs text-muted">Conectando...</p>
+              <p className="mt-2 text-xs text-muted">
+                {t(lang, "Connecting...", "Conectando...")}
+              </p>
             )}
             {error != null && (
               <p className="mt-2 text-xs text-destructive">
@@ -118,7 +132,9 @@ export function WalletButton() {
       {isOpen && (
         <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-border-low bg-card p-4 shadow-lg">
           <div className="mb-3">
-            <p className="text-xs text-muted">Saldo</p>
+            <p className="text-xs text-muted">
+              {t(lang, "Balance", "Saldo")}
+            </p>
             <p className="text-lg font-bold tabular-nums">
               {balance.lamports != null
                 ? lamportsToSolString(balance.lamports)
@@ -137,7 +153,9 @@ export function WalletButton() {
               onClick={handleCopy}
               className="flex-1 cursor-pointer rounded-lg border border-border-low bg-card px-3 py-2 text-xs font-medium transition hover:bg-cream"
             >
-              {copied ? "Copiado" : "Copiar dirección"}
+              {copied
+                ? t(lang, "Copied", "Copiado")
+                : t(lang, "Copy address", "Copiar dirección")}
             </button>
             <a
               href={getExplorerUrl(`/address/${address}`)}
@@ -145,7 +163,7 @@ export function WalletButton() {
               rel="noopener noreferrer"
               className="flex-1 rounded-lg border border-border-low bg-card px-3 py-2 text-center text-xs font-medium transition hover:bg-cream"
             >
-              Explorer
+              {t(lang, "Verify on Solana", "Verificar en Solana")}
             </a>
           </div>
 
@@ -157,7 +175,7 @@ export function WalletButton() {
             }}
             className="mt-2 w-full cursor-pointer rounded-lg border border-border-low bg-card px-3 py-2 text-xs font-medium text-destructive transition hover:bg-destructive/10"
           >
-            Desconectar
+            {t(lang, "Disconnect", "Desconectar")}
           </button>
         </div>
       )}

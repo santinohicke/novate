@@ -15,9 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Novate — Revenue-share y opción de compra en Solana",
+  title: "Novate — Revenue-share & buyout option on Solana",
   description:
-    "Acuerdos on-chain de revenue-share con opción de compra para side projects en Solana.",
+    "On-chain revenue-share agreements with buyout option for side projects on Solana.",
   icons: {
     icon: "/icon.svg",
     shortcut: "/icon.svg",
@@ -31,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} ${geistMono.variable} antialiased`}>
         <Providers>{children}</Providers>
       </body>

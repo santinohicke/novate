@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import type { ReactNode } from "react";
 import { ellipsify } from "../lib/explorer";
+import { t, useLanguage } from "../lib/i18n";
 import {
   DEMO_WALLETS,
   IS_MOCK_MODE,
@@ -18,21 +19,47 @@ import { GridBackground } from "./grid-background";
 import { ThemeToggle } from "./theme-toggle";
 import { WalletButton } from "./wallet-button";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Panel de acuerdos" },
-  { href: "/crear", label: "Publicar (Dev)" },
-  { href: "/operar", label: "Operar (Abiertos)" },
-];
-
 export function NovateShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const identity = useActiveIdentity();
   const { cluster, getExplorerUrl } = useCluster();
+  const { lang, setLang } = useLanguage();
 
   const handleResetDemo = () => {
     resetMockDeals();
-    toast.success("Datos de demostración restaurados.");
+    toast.success(
+      t(lang, "Demo data restored.", "Datos de demostración restaurados.")
+    );
   };
+
+  const hasWallet = identity.address !== null;
+
+  const navItems = [
+    {
+      href: "/explorar",
+      label: t(lang, "Explore", "Explorar"),
+      active: pathname === "/" || pathname.startsWith("/explorar"),
+      visible: true,
+    },
+    {
+      href: "/mis-publicaciones",
+      label: t(lang, "My Listings", "Mis publicaciones"),
+      active: pathname.startsWith("/mis-publicaciones"),
+      visible: hasWallet,
+    },
+    {
+      href: "/mis-negociaciones",
+      label: t(lang, "My Negotiations", "Mis negociaciones"),
+      active: pathname.startsWith("/mis-negociaciones"),
+      visible: hasWallet,
+    },
+    {
+      href: "/mis-acuerdos",
+      label: t(lang, "My Deals", "Mis acuerdos"),
+      active: pathname.startsWith("/mis-acuerdos"),
+      visible: hasWallet,
+    },
+  ].filter((item) => item.visible);
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
@@ -43,7 +70,7 @@ export function NovateShell({ children }: { children: ReactNode }) {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
             <div className="flex items-center gap-6">
               <Link
-                href="/"
+                href="/explorar"
                 className="flex items-center gap-2 text-base font-black tracking-tight"
               >
                 <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-xs font-black text-primary-foreground">
@@ -53,29 +80,53 @@ export function NovateShell({ children }: { children: ReactNode }) {
               </Link>
 
               <nav className="flex flex-wrap items-center gap-1">
-                {NAV_ITEMS.map((item) => {
-                  const active =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                        active
-                          ? "bg-cream text-foreground"
-                          : "text-muted hover:bg-cream/60 hover:text-foreground"
-                      }`}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
+                {navItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                      item.active
+                        ? "bg-cream text-foreground"
+                        : "text-muted hover:bg-cream/60 hover:text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
               </nav>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              {/* Selector de idioma EN / ES */}
+              <div
+                className="inline-flex items-center rounded-lg border border-border-low bg-card p-0.5 text-[11px] font-semibold"
+                role="group"
+                aria-label="Language selector"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLang("en")}
+                  className={`cursor-pointer rounded-md px-2 py-1 transition ${
+                    lang === "en"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted hover:text-foreground"
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("es")}
+                  className={`cursor-pointer rounded-md px-2 py-1 transition ${
+                    lang === "es"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted hover:text-foreground"
+                  }`}
+                >
+                  ES
+                </button>
+              </div>
+
               <ThemeToggle />
               <ClusterSelect />
               <WalletButton />
@@ -89,18 +140,20 @@ export function NovateShell({ children }: { children: ReactNode }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-medium text-amber-600 dark:text-amber-300">
                       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                      Simulación local (MOCK=1)
+                      {t(lang, "Local simulation (MOCK=1)", "Simulación local (MOCK=1)")}
                     </span>
                     {identity.source === "wallet" ? (
                       <span className="text-muted">
-                        Usando wallet real:{" "}
+                        {t(lang, "Connected wallet:", "Wallet conectada:")}{" "}
                         <span className="font-mono text-foreground">
                           {ellipsify(identity.address ?? "", 4)}
                         </span>
                       </span>
                     ) : (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-muted">Rol activo sin wallet:</span>
+                        <span className="text-muted">
+                          {t(lang, "Active demo wallet:", "Rol activo sin wallet:")}
+                        </span>
                         {DEMO_WALLETS.map((w) => {
                           const selected = w.id === identity.demoWalletId;
                           return (
@@ -123,13 +176,22 @@ export function NovateShell({ children }: { children: ReactNode }) {
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleResetDemo}
-                    className="cursor-pointer text-xs font-medium text-muted underline underline-offset-2 transition hover:text-foreground"
-                  >
-                    Reiniciar datos demo
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <span className="hidden text-muted sm:inline">
+                      {t(
+                        lang,
+                        "Connecting your wallet is your login.",
+                        "Conectar tu wallet es tu inicio de sesión."
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleResetDemo}
+                      className="cursor-pointer text-xs font-medium text-muted underline underline-offset-2 transition hover:text-foreground"
+                    >
+                      {t(lang, "Reset demo data", "Reiniciar datos demo")}
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
@@ -146,14 +208,19 @@ export function NovateShell({ children }: { children: ReactNode }) {
                         rel="noopener noreferrer"
                         className="font-mono text-foreground underline underline-offset-2"
                       >
-                        {ellipsify(NOVATE_PROGRAM_ID, 4)}
+                        {t(lang, "Verify on Solana", "Verificar en Solana")} (
+                        {ellipsify(NOVATE_PROGRAM_ID, 4)})
                       </a>
                     </span>
                   </div>
                   <span className="text-muted">
                     {identity.address
-                      ? `Firmante: ${ellipsify(identity.address, 4)}`
-                      : "Conectá tu wallet arriba a la derecha para firmar"}
+                      ? `${t(lang, "Signed in as", "Sesión:")} ${ellipsify(identity.address, 4)}`
+                      : t(
+                          lang,
+                          "Connecting your wallet is your login — connect top-right to publish or negotiate.",
+                          "Conectar tu wallet es tu inicio de sesión: conectala arriba a la derecha para publicar o negociar."
+                        )}
                   </span>
                 </>
               )}
@@ -166,8 +233,11 @@ export function NovateShell({ children }: { children: ReactNode }) {
         </main>
 
         <footer className="border-t border-border-low py-5 text-center text-xs text-muted">
-          Novate · Revenue-share con opción de compra en Solana · El repo y
-          dominio se transfieren off-chain según el acuerdo.
+          {t(
+            lang,
+            "Novate · Revenue-share with buyout option on Solana · Product code and domain transfer off-chain upon signing.",
+            "Novate · Revenue-share con opción de compra en Solana · El código y dominio se transfieren off-chain al firmar."
+          )}
         </footer>
       </div>
     </div>

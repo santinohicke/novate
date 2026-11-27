@@ -1,16 +1,34 @@
 import {
+  DEAL_CATEGORIES,
   USDC_DECIMALS,
   USDC_UNIT,
   type BuyoutCalculation,
   type Deal,
+  type DealCategory,
   type DealStatus,
+  type NegotiableTerms,
   type PaymentSplit,
   type PriceFormula,
   type ProjectedDealState,
 } from "./types";
 
+export type AppLang = "en" | "es";
+
 export function utf8ByteLength(text: string): number {
   return new TextEncoder().encode(text).length;
+}
+
+export function isValidCategory(category: number): category is DealCategory {
+  return Number.isInteger(category) && category >= 0 && category <= 5;
+}
+
+export function categoryLabel(
+  category: DealCategory,
+  lang: AppLang = "en"
+): string {
+  const found = DEAL_CATEGORIES.find((c) => c.value === category);
+  if (!found) return lang === "en" ? "Other" : "Otro";
+  return lang === "en" ? found.labelEn : found.labelEs;
 }
 
 /**
@@ -36,10 +54,11 @@ export function parseUsdcToUnits(raw: string): bigint | null {
 
 export function formatUsdc(
   units: bigint,
-  options?: { minDecimals?: number; maxDecimals?: number }
+  options?: { minDecimals?: number; maxDecimals?: number; lang?: AppLang }
 ): string {
   const minDecimals = options?.minDecimals ?? 2;
   const maxDecimals = options?.maxDecimals ?? 6;
+  const lang = options?.lang ?? "en";
   const negative = units < 0n;
   const abs = negative ? -units : units;
 
@@ -47,7 +66,6 @@ export function formatUsdc(
   const frac = abs % USDC_UNIT;
 
   const fracStr = frac.toString().padStart(USDC_DECIMALS, "0");
-  // Recorta ceros a la derecha respetando minDecimals
   let trimmed = fracStr.replace(/0+$/, "");
   if (trimmed.length > maxDecimals) {
     trimmed = trimmed.slice(0, maxDecimals);
@@ -56,22 +74,26 @@ export function formatUsdc(
     trimmed = trimmed.padEnd(minDecimals, "0");
   }
 
+  const thousandsSep = lang === "en" ? "," : ".";
+  const decimalSep = lang === "en" ? "." : ",";
   const wholeFormatted = whole
     .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    .replace(/\B(?=(\d{3})+(?!\d))/g, thousandsSep);
 
   const sign = negative ? "-" : "";
   return trimmed.length > 0
-    ? `${sign}${wholeFormatted},${trimmed}`
+    ? `${sign}${wholeFormatted}${decimalSep}${trimmed}`
     : `${sign}${wholeFormatted}`;
 }
 
-export function formatBpsPercent(bps: number): string {
+export function formatBpsPercent(bps: number, lang: AppLang = "en"): string {
   const pct = bps / 100;
-  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(2).replace(".", ",")}%`;
+  if (Number.isInteger(pct)) return `${pct}%`;
+  const formatted = pct.toFixed(2);
+  return lang === "en" ? `${formatted}%` : `${formatted.replace(".", ",")}%`;
 }
 
-export function formatDuration(seconds: number): string {
+export function formatDuration(seconds: number, lang: AppLang = "en"): string {
   if (seconds <= 0) return "0 s";
   if (seconds < 60) return `${seconds} s`;
   const mins = Math.floor(seconds / 60);
@@ -86,7 +108,9 @@ export function formatDuration(seconds: number): string {
   }
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
-  return remHours === 0 ? `${days} días` : `${days} d ${remHours} h`;
+  const dayWord =
+    lang === "en" ? (days === 1 ? "day" : "days") : days === 1 ? "día" : "días";
+  return remHours === 0 ? `${days} ${dayWord}` : `${days} d ${remHours} h`;
 }
 
 /**
@@ -210,9 +234,10 @@ export function calculateBuyout(
           "El precio por niveles se calcula cuando la racha habilita la compra.",
       };
     }
-    // Igual que el program: el tramo con el mayor min <= ingreso; si no hay, el primero.
     const matched =
-      [...formula.tiers].reverse().find((tier) => projectedMonthlyRevenue >= tier.min) ??
+      [...formula.tiers]
+        .reverse()
+        .find((tier) => projectedMonthlyRevenue >= tier.min) ??
       formula.tiers[0];
     if (!matched) {
       return { ok: false, error: "La fórmula por niveles no tiene tramos." };
@@ -220,7 +245,6 @@ export function calculateBuyout(
     price = matched.price;
   }
 
-  // Compra forzosa: la parte del operador de cada cobro ya pagó una parte del precio.
   const paid = deal.buyoutPaid > price ? price : deal.buyoutPaid;
   const remaining = price - paid;
   const fee = (remaining * BigInt(deal.platformFeeBps)) / 10_000n;
@@ -267,7 +291,61 @@ export function validatePriceFormula(formula: PriceFormula): string | null {
   return null;
 }
 
-export function statusLabel(status: DealStatus): string {
+export function validateNegotiableTerms(terms: NegotiableTerms): string | null {
+  if (terms.splitDevBps < 0 || terms.splitDevBps > 10_000) {
+    return "El reparto para el dev debe estar entre 0% y 100%.";
+  }
+  if (terms.threshold <= 0n) {
+    return "La meta por período debe ser mayor a 0 USDC.";
+  }
+  if (!Number.isInteger(terms.requiredStreak) || terms.requiredStreak < 1) {
+    return "La cantidad de períodos seguidos debe ser al menos 1.";
+  }
+  if (!Number.isInteger(terms.periodSecs) || terms.periodSecs <= 0) {
+    return "La duración del período debe ser mayor a 0 segundos.";
+  }
+  if (!Number.isInteger(terms.inactivitySecs) || terms.inactivitySecs <= 0) {
+    return "El plazo máximo sin ventas debe ser mayor a 0 segundos.";
+  }
+  return validatePriceFormula(terms.priceFormula);
+}
+
+export function arePriceFormulasEqual(
+  a: PriceFormula,
+  b: PriceFormula
+): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "fixed" && b.kind === "fixed") {
+    return a.amount === b.amount;
+  }
+  if (a.kind === "multiple" && b.kind === "multiple") {
+    return a.multiplier === b.multiplier;
+  }
+  if (a.kind === "tiers" && b.kind === "tiers") {
+    if (a.tiers.length !== b.tiers.length) return false;
+    return a.tiers.every(
+      (t, i) =>
+        t.min === b.tiers[i].min &&
+        t.max === b.tiers[i].max &&
+        t.price === b.tiers[i].price
+    );
+  }
+  return false;
+}
+
+export function statusLabel(status: DealStatus, lang: AppLang = "en"): string {
+  if (lang === "en") {
+    switch (status) {
+      case "Open":
+        return "Open";
+      case "Active":
+        return "Active";
+      case "Bought":
+        return "Bought";
+      case "Reverted":
+        return "Reverted";
+    }
+  }
   switch (status) {
     case "Open":
       return "Abierto";
@@ -280,10 +358,25 @@ export function statusLabel(status: DealStatus): string {
   }
 }
 
-export function formulaLabel(formula: PriceFormula): string {
+export function formulaLabel(
+  formula: PriceFormula,
+  lang: AppLang = "en"
+): string {
+  if (lang === "en") {
+    switch (formula.kind) {
+      case "fixed":
+        return `Fixed (${formatUsdc(formula.amount, { lang })} USDC)`;
+      case "tiers":
+        return `Tiered (${formula.tiers.length} ${
+          formula.tiers.length === 1 ? "tier" : "tiers"
+        })`;
+      case "multiple":
+        return `Multiple (x${formula.multiplier} monthly rev)`;
+    }
+  }
   switch (formula.kind) {
     case "fixed":
-      return `Fijo (${formatUsdc(formula.amount)} USDC)`;
+      return `Fijo (${formatUsdc(formula.amount, { lang })} USDC)`;
     case "tiers":
       return `Por niveles (${formula.tiers.length} ${
         formula.tiers.length === 1 ? "tramo" : "tramos"
