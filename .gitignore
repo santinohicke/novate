@@ -20,3 +20,6 @@ dist/
 .DS_Store
 .vercel
 scripts/.demo-state.json
+
+# Estado local de wrangler
+.wrangler/
