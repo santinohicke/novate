@@ -4,17 +4,19 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useCluster } from "../components/cluster-context";
 import { FormulaBreakdown, StatusBadge } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
 import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import {
+  IS_MOCK_MODE,
   formatBpsPercent,
   formatDuration,
   formatUsdc,
-  novateMockClient,
   useActiveIdentity,
-  useNovateDeals,
+  useNovateClient,
+  useNovateDealsState,
 } from "../lib/novate";
 
 function OperateContent() {
@@ -22,8 +24,10 @@ function OperateContent() {
   const searchParams = useSearchParams();
   const highlightedId = searchParams.get("dest");
 
-  const deals = useNovateDeals();
+  const { deals, isLoading, error, refresh } = useNovateDealsState();
   const identity = useActiveIdentity();
+  const client = useNovateClient();
+  const { getExplorerUrl } = useCluster();
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
 
   const openDeals = useMemo(
@@ -33,14 +37,28 @@ function OperateContent() {
 
   const handleAccept = async (id: string) => {
     if (!identity.address) {
-      toast.error("Conectá una wallet o seleccioná un rol demo.");
+      toast.error("Conectá tu wallet para aceptar el acuerdo.");
       return;
     }
 
     setAcceptingId(id);
     try {
-      const { deal } = await novateMockClient.acceptDeal(id, identity.address);
-      toast.success(`Acuerdo "${deal.productName}" aceptado. Ya está Activo.`);
+      const { deal, signature } = await client.acceptDeal(
+        id,
+        identity.address
+      );
+      toast.success(`Acuerdo "${deal.productName}" aceptado. Ya está Activo.`, {
+        description: !IS_MOCK_MODE ? (
+          <a
+            href={getExplorerUrl(`/tx/${signature}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            Ver transacción en Explorer
+          </a>
+        ) : undefined,
+      });
       router.push(`/acuerdos/${deal.id}`);
     } catch (err) {
       toast.error(parseTransactionError(err));
@@ -66,22 +84,40 @@ function OperateContent() {
           </p>
         </div>
 
-        <Link
-          href="/"
-          className="rounded-xl border border-border-low bg-card px-3.5 py-2 text-xs font-semibold transition hover:bg-cream"
-        >
-          Volver al panel
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2 text-xs font-semibold transition hover:bg-cream"
+          >
+            Actualizar
+          </button>
+          <Link
+            href="/"
+            className="rounded-xl border border-border-low bg-card px-3.5 py-2 text-xs font-semibold transition hover:bg-cream"
+          >
+            Volver al panel
+          </Link>
+        </div>
       </div>
 
-      {openDeals.length === 0 ? (
-        <div className="rounded-2xl border border-border-low bg-card p-10 text-center space-y-3">
+      {error != null && (
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+          No se pudieron cargar los acuerdos: {parseTransactionError(error)}
+        </div>
+      )}
+
+      {isLoading && deals.length === 0 ? (
+        <div className="rounded-2xl border border-border-low bg-card p-10 text-center text-sm text-muted">
+          Cargando acuerdos abiertos...
+        </div>
+      ) : openDeals.length === 0 ? (
+        <div className="space-y-3 rounded-2xl border border-border-low bg-card p-10 text-center">
           <p className="text-base font-bold">
             No hay acuerdos abiertos en este momento.
           </p>
           <p className="text-xs text-muted">
-            Podés publicar uno desde la vista del Dev o reiniciar los datos de
-            demostración en la barra superior.
+            Podés publicar uno desde la vista del Dev.
           </p>
           <div>
             <Link
@@ -103,7 +139,7 @@ function OperateContent() {
             return (
               <section
                 key={deal.id}
-                className={`rounded-2xl border bg-card p-6 space-y-5 transition ${
+                className={`space-y-5 rounded-2xl border bg-card p-6 transition ${
                   isHighlighted
                     ? "border-primary/60 ring-2 ring-primary/15"
                     : "border-border-low"
@@ -139,13 +175,15 @@ function OperateContent() {
                     </Link>
                     <button
                       type="button"
-                      disabled={acceptingId === deal.id}
+                      disabled={acceptingId === deal.id || !identity.address}
                       onClick={() => handleAccept(deal.id)}
-                      className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:opacity-50"
+                      className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
                     >
                       {acceptingId === deal.id
                         ? "Aceptando..."
-                        : "Aceptar acuerdo y tomar licencia"}
+                        : !identity.address
+                          ? "Conectá wallet para aceptar"
+                          : "Aceptar acuerdo y tomar licencia"}
                     </button>
                   </div>
                 </div>
@@ -194,9 +232,9 @@ function OperateContent() {
 
                 {isSameAsDev && (
                   <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300">
-                    Aviso: tu identidad activa coincide con la del Dev creador.
-                    Podés aceptarlo igual para probar, o cambiar al rol{" "}
-                    <strong>Operador</strong> en la barra superior.
+                    Aviso: tu wallet coincide con la del Dev creador. Podés
+                    aceptarlo igual para probar, o cambiar de wallet para usar
+                    otra cuenta como Operador.
                   </p>
                 )}
               </section>

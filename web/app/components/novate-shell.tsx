@@ -7,9 +7,12 @@ import type { ReactNode } from "react";
 import { ellipsify } from "../lib/explorer";
 import {
   DEMO_WALLETS,
+  IS_MOCK_MODE,
+  NOVATE_PROGRAM_ID,
   resetMockDeals,
   useActiveIdentity,
 } from "../lib/novate";
+import { useCluster } from "./cluster-context";
 import { ClusterSelect } from "./cluster-select";
 import { GridBackground } from "./grid-background";
 import { ThemeToggle } from "./theme-toggle";
@@ -24,6 +27,7 @@ const NAV_ITEMS = [
 export function NovateShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const identity = useActiveIdentity();
+  const { cluster, getExplorerUrl } = useCluster();
 
   const handleResetDemo = () => {
     resetMockDeals();
@@ -78,53 +82,81 @@ export function NovateShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          {/* Barra de modo simulación local mientras se conecta el cliente Codama */}
           <div className="border-t border-border-low bg-cream/40">
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-medium text-amber-600 dark:text-amber-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                  Simulación local (pre-IDL)
-                </span>
-                {identity.source === "wallet" ? (
-                  <span className="text-muted">
-                    Usando wallet real:{" "}
-                    <span className="font-mono text-foreground">
-                      {ellipsify(identity.address ?? "", 4)}
+              {IS_MOCK_MODE ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-medium text-amber-600 dark:text-amber-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                      Simulación local (MOCK=1)
                     </span>
-                  </span>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-muted">Rol activo sin wallet:</span>
-                    {DEMO_WALLETS.map((w) => {
-                      const selected = w.id === identity.demoWalletId;
-                      return (
-                        <button
-                          key={w.id}
-                          type="button"
-                          onClick={() => identity.setDemoWalletId(w.id)}
-                          className={`cursor-pointer rounded-md border px-2 py-0.5 font-medium transition ${
-                            selected
-                              ? "border-foreground/30 bg-card text-foreground shadow-2xs"
-                              : "border-transparent text-muted hover:bg-card/60 hover:text-foreground"
-                          }`}
-                          title={`${w.label} (${w.address})`}
-                        >
-                          {w.role}
-                        </button>
-                      );
-                    })}
+                    {identity.source === "wallet" ? (
+                      <span className="text-muted">
+                        Usando wallet real:{" "}
+                        <span className="font-mono text-foreground">
+                          {ellipsify(identity.address ?? "", 4)}
+                        </span>
+                      </span>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-muted">Rol activo sin wallet:</span>
+                        {DEMO_WALLETS.map((w) => {
+                          const selected = w.id === identity.demoWalletId;
+                          return (
+                            <button
+                              key={w.id}
+                              type="button"
+                              onClick={() => identity.setDemoWalletId(w.id)}
+                              className={`cursor-pointer rounded-md border px-2 py-0.5 font-medium transition ${
+                                selected
+                                  ? "border-foreground/30 bg-card text-foreground shadow-2xs"
+                                  : "border-transparent text-muted hover:bg-card/60 hover:text-foreground"
+                              }`}
+                              title={`${w.label} (${w.address})`}
+                            >
+                              {w.role}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <button
-                type="button"
-                onClick={handleResetDemo}
-                className="cursor-pointer text-xs font-medium text-muted underline underline-offset-2 transition hover:text-foreground"
-              >
-                Reiniciar datos demo
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleResetDemo}
+                    className="cursor-pointer text-xs font-medium text-muted underline underline-offset-2 transition hover:text-foreground"
+                  >
+                    Reiniciar datos demo
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-medium text-emerald-700 dark:text-emerald-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      On-chain · {cluster}
+                    </span>
+                    <span className="text-muted">
+                      Program:{" "}
+                      <a
+                        href={getExplorerUrl(`/address/${NOVATE_PROGRAM_ID}`)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-foreground underline underline-offset-2"
+                      >
+                        {ellipsify(NOVATE_PROGRAM_ID, 4)}
+                      </a>
+                    </span>
+                  </div>
+                  <span className="text-muted">
+                    {identity.address
+                      ? `Firmante: ${ellipsify(identity.address, 4)}`
+                      : "Conectá tu wallet arriba a la derecha para firmar"}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </header>

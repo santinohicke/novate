@@ -4,39 +4,58 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useCluster } from "../../components/cluster-context";
 import { FormulaBreakdown, StatusBadge } from "../../components/deal-ui";
 import { NovateShell } from "../../components/novate-shell";
 import { parseTransactionError } from "../../lib/errors";
 import { ellipsify } from "../../lib/explorer";
 import {
   DEMO_WALLETS,
+  IS_MOCK_MODE,
   calculateBuyout,
   formatBpsPercent,
   formatDuration,
   formatUsdc,
-  novateMockClient,
   projectDealState,
   useActiveIdentity,
-  useNovateDeal,
+  useNovateClient,
+  useNovateDealState,
   useNowSeconds,
 } from "../../lib/novate";
 
 export default function DealPanelPage() {
   const params = useParams<{ id: string }>();
-  const deal = useNovateDeal(params.id);
+  const { deal, isLoading, error, refresh } = useNovateDealState(params.id);
   const nowSec = useNowSeconds();
   const identity = useActiveIdentity();
+  const client = useNovateClient();
+  const { getExplorerUrl } = useCluster();
 
   const [busyAction, setBusyAction] = useState<
     "accept" | "buyout" | "revert" | null
   >(null);
   const [copiedCheckout, setCopiedCheckout] = useState(false);
 
+  if (isLoading && !deal) {
+    return (
+      <NovateShell>
+        <div className="rounded-2xl border border-border-low bg-card p-8 text-center text-sm text-muted">
+          Cargando panel del acuerdo...
+        </div>
+      </NovateShell>
+    );
+  }
+
   if (!deal) {
     return (
       <NovateShell>
-        <div className="rounded-2xl border border-border-low bg-card p-8 text-center space-y-3">
+        <div className="space-y-3 rounded-2xl border border-border-low bg-card p-8 text-center">
           <h1 className="text-lg font-bold">Acuerdo no encontrado</h1>
+          {error != null && (
+            <p className="text-xs text-destructive">
+              {parseTransactionError(error)}
+            </p>
+          )}
           <Link
             href="/"
             className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
@@ -72,15 +91,29 @@ export default function DealPanelPage() {
     setTimeout(() => setCopiedCheckout(false), 2000);
   };
 
+  const explorerDescription = (signature: string) =>
+    !IS_MOCK_MODE ? (
+      <a
+        href={getExplorerUrl(`/tx/${signature}`)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline"
+      >
+        Ver transacción en Explorer
+      </a>
+    ) : undefined;
+
   const handleAccept = async () => {
     if (!identity.address) {
-      toast.error("Conectá una wallet o seleccioná un rol demo.");
+      toast.error("Conectá tu wallet para aceptar el acuerdo.");
       return;
     }
     setBusyAction("accept");
     try {
-      await novateMockClient.acceptDeal(deal.id, identity.address);
-      toast.success("Acuerdo aceptado. Licencia asignada.");
+      const res = await client.acceptDeal(deal.id, identity.address);
+      toast.success("Acuerdo aceptado. Licencia asignada.", {
+        description: explorerDescription(res.signature),
+      });
     } catch (err) {
       toast.error(parseTransactionError(err));
     } finally {
@@ -95,9 +128,12 @@ export default function DealPanelPage() {
     }
     setBusyAction("buyout");
     try {
-      const res = await novateMockClient.buyoutDeal(deal.id, identity.address);
+      const res = await client.buyoutDeal(deal.id, identity.address);
       toast.success(
-        `Compra completada por ${formatUsdc(res.buyout.price)} USDC. Acuerdo cerrado.`
+        `Compra completada por ${formatUsdc(res.buyout.price)} USDC. Acuerdo cerrado.`,
+        {
+          description: explorerDescription(res.signature),
+        }
       );
     } catch (err) {
       toast.error(parseTransactionError(err));
@@ -108,13 +144,15 @@ export default function DealPanelPage() {
 
   const handleRevert = async () => {
     if (!identity.address) {
-      toast.error("Conectá una wallet o seleccioná un rol demo.");
+      toast.error("Conectá tu wallet para revertir el acuerdo.");
       return;
     }
     setBusyAction("revert");
     try {
-      await novateMockClient.revertDeal(deal.id, identity.address);
-      toast.success("Acuerdo revertido por falta de ventas.");
+      const res = await client.revertDeal(deal.id, identity.address);
+      toast.success("Acuerdo revertido por falta de ventas.", {
+        description: explorerDescription(res.signature),
+      });
     } catch (err) {
       toast.error(parseTransactionError(err));
     } finally {
@@ -148,21 +186,45 @@ export default function DealPanelPage() {
               {deal.productUrl}
             </a>
             <p className="font-mono text-xs text-muted">
-              Acuerdo #{deal.dealId.toString()} · {deal.id}
+              Acuerdo #{deal.dealId.toString()} · {ellipsify(deal.id, 8)}
+              {!IS_MOCK_MODE && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <a
+                    href={getExplorerUrl(`/address/${deal.id}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 hover:text-foreground"
+                  >
+                    Ver en Explorer
+                  </a>
+                </>
+              )}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              className="cursor-pointer rounded-xl border border-border-low bg-card px-3.5 py-2.5 text-xs font-semibold transition hover:bg-cream"
+            >
+              Actualizar
+            </button>
+
             {deal.status === "Open" && (
               <button
                 type="button"
-                disabled={busyAction !== null}
+                disabled={busyAction !== null || !identity.address}
                 onClick={handleAccept}
-                className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
+                className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
               >
                 {busyAction === "accept"
                   ? "Aceptando..."
-                  : "Aceptar acuerdo (Operador)"}
+                  : !identity.address
+                    ? "Conectá wallet para aceptar"
+                    : "Aceptar acuerdo (Operador)"}
               </button>
             )}
 
@@ -222,7 +284,7 @@ export default function DealPanelPage() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Racha y período en curso */}
-          <section className="rounded-2xl border border-border-low bg-card p-6 space-y-5">
+          <section className="space-y-5 rounded-2xl border border-border-low bg-card p-6">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
                 Racha y períodos
@@ -232,7 +294,6 @@ export default function DealPanelPage() {
               </span>
             </div>
 
-            {/* Indicadores visuales de racha */}
             <div className="flex gap-2">
               {Array.from({ length: deal.requiredStreak }).map((_, idx) => {
                 const filled = idx < projected.streak;
@@ -306,7 +367,7 @@ export default function DealPanelPage() {
           {/* Comprar y Revertir */}
           <section className="space-y-4">
             {/* Tarjeta de compra (Buyout) */}
-            <div className="rounded-2xl border border-border-low bg-card p-6 space-y-4">
+            <div className="space-y-4 rounded-2xl border border-border-low bg-card p-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
                   Opción de compra (Operador)
@@ -321,7 +382,7 @@ export default function DealPanelPage() {
               <FormulaBreakdown formula={deal.priceFormula} />
 
               {deal.status === "Bought" && deal.boughtPrice !== null && (
-                <div className="rounded-xl border border-purple-500/30 bg-purple-500/10 p-3 text-xs space-y-1">
+                <div className="space-y-1 rounded-xl border border-purple-500/30 bg-purple-500/10 p-3 text-xs">
                   <p className="font-semibold text-purple-700 dark:text-purple-300">
                     Compra ejecutada por {formatUsdc(deal.boughtPrice)} USDC
                   </p>
@@ -335,7 +396,7 @@ export default function DealPanelPage() {
               {deal.status === "Active" && (
                 <>
                   {buyoutCalc.ok ? (
-                    <div className="rounded-xl border border-border-low bg-cream/40 p-4 text-xs space-y-1.5">
+                    <div className="space-y-1.5 rounded-xl border border-border-low bg-cream/40 p-4 text-xs">
                       <div className="flex justify-between">
                         <span className="text-muted">
                           Precio calculado de compra
@@ -407,7 +468,7 @@ export default function DealPanelPage() {
             </div>
 
             {/* Tarjeta de reversión */}
-            <div className="rounded-2xl border border-border-low bg-card p-6 space-y-3">
+            <div className="space-y-3 rounded-2xl border border-border-low bg-card p-6">
               <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
                 Reversión por falta de ventas
               </h2>
@@ -439,13 +500,19 @@ export default function DealPanelPage() {
 
                   <button
                     type="button"
-                    disabled={!projected.canRevert || busyAction !== null}
+                    disabled={
+                      !projected.canRevert ||
+                      !identity.address ||
+                      busyAction !== null
+                    }
                     onClick={handleRevert}
                     className="w-full cursor-pointer rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs font-semibold text-destructive transition hover:bg-destructive/20 disabled:pointer-events-none disabled:opacity-45"
                   >
                     {busyAction === "revert"
                       ? "Revirtiendo..."
-                      : "Revertir acuerdo al dev"}
+                      : !identity.address && projected.canRevert
+                        ? "Conectá wallet para revertir"
+                        : "Revertir acuerdo al dev"}
                   </button>
                 </>
               )}
@@ -462,7 +529,7 @@ export default function DealPanelPage() {
 
         {/* Reglas y cuentas + historial */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-border-low bg-card p-6 space-y-3 text-xs">
+          <section className="space-y-3 rounded-2xl border border-border-low bg-card p-6 text-xs">
             <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
               Partes y reglas inmutables
             </h2>
@@ -502,46 +569,64 @@ export default function DealPanelPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-border-low bg-card p-6 space-y-3">
+          <section className="space-y-3 rounded-2xl border border-border-low bg-card p-6">
             <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
-              Historial de eventos
+              {IS_MOCK_MODE ? "Historial de eventos" : "Actividad on-chain"}
             </h2>
-            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-              {[...deal.events].reverse().map((ev) => (
-                <div
-                  key={ev.id}
-                  className="rounded-xl border border-border-low bg-cream/30 p-3 text-xs space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold uppercase">
-                      {ev.type === "created" && "Creado"}
-                      {ev.type === "accepted" && "Aceptado"}
-                      {ev.type === "paid" && "Cobro USDC"}
-                      {ev.type === "bought" && "Comprado"}
-                      {ev.type === "reverted" && "Revertido"}
-                    </span>
-                    <span className="font-mono text-[11px] text-muted">
-                      {ellipsify(ev.actor, 4)}
-                    </span>
-                  </div>
-                  {ev.amount !== undefined && (
-                    <p className="font-mono">
-                      Monto: {formatUsdc(ev.amount)} USDC
-                      {ev.fee !== undefined &&
-                        ` · Plat.: ${formatUsdc(ev.fee)}`}
-                      {ev.devShare !== undefined &&
-                        ` · Dev: ${formatUsdc(ev.devShare)}`}
-                      {ev.operatorShare !== undefined &&
-                        ` · Op.: ${formatUsdc(ev.operatorShare)}`}
+            {IS_MOCK_MODE ? (
+              <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                {[...deal.events].reverse().map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="space-y-1 rounded-xl border border-border-low bg-cream/30 p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold uppercase">
+                        {ev.type === "created" && "Creado"}
+                        {ev.type === "accepted" && "Aceptado"}
+                        {ev.type === "paid" && "Cobro USDC"}
+                        {ev.type === "bought" && "Comprado"}
+                        {ev.type === "reverted" && "Revertido"}
+                      </span>
+                      <span className="font-mono text-[11px] text-muted">
+                        {ellipsify(ev.actor, 4)}
+                      </span>
+                    </div>
+                    {ev.amount !== undefined && (
+                      <p className="font-mono">
+                        Monto: {formatUsdc(ev.amount)} USDC
+                        {ev.fee !== undefined &&
+                          ` · Plat.: ${formatUsdc(ev.fee)}`}
+                        {ev.devShare !== undefined &&
+                          ` · Dev: ${formatUsdc(ev.devShare)}`}
+                        {ev.operatorShare !== undefined &&
+                          ` · Op.: ${formatUsdc(ev.operatorShare)}`}
+                      </p>
+                    )}
+                    {ev.note && <p className="text-muted">{ev.note}</p>}
+                    <p className="font-mono text-[10px] text-muted">
+                      tx: {ev.signature}
                     </p>
-                  )}
-                  {ev.note && <p className="text-muted">{ev.note}</p>}
-                  <p className="font-mono text-[10px] text-muted">
-                    tx: {ev.signature}
-                  </p>
-                </div>
-              ))}
-            </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs text-muted">
+                <p>
+                  Los totales y la racha se leen directamente de la cuenta PDA
+                  del acuerdo en Solana. Podés revisar todas las transacciones
+                  en el explorador.
+                </p>
+                <a
+                  href={getExplorerUrl(`/address/${deal.id}`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border-low bg-cream/60 px-3.5 py-2 font-semibold text-foreground transition hover:bg-cream"
+                >
+                  Abrir cuenta del acuerdo en Solana Explorer ↗
+                </a>
+              </div>
+            )}
           </section>
         </div>
       </div>

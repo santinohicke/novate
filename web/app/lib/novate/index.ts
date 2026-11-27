@@ -7,8 +7,18 @@ export {
   resetMockDeals,
 } from "./client";
 export {
+  createOnchainNovateClient,
+  deriveAta,
+  fetchOnchainDeal,
+  listOnchainDeals,
+  mapOnchainDeal,
+} from "./onchain";
+export {
+  useNovateClient,
   useNovateDeals,
+  useNovateDealsState,
   useNovateDeal,
+  useNovateDealState,
   useActiveIdentity,
   useNowSeconds,
   NovateIdentityProvider,

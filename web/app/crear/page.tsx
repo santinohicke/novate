@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useCluster } from "../components/cluster-context";
 import { SplitBreakdownCard } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
 import { parseTransactionError } from "../lib/errors";
@@ -10,14 +11,15 @@ import { ellipsify } from "../lib/explorer";
 import {
   DEFAULT_PLATFORM_FEE_BPS,
   DEFAULT_USDC_MINT,
+  IS_MOCK_MODE,
   USDC_UNIT,
   calculatePaymentSplit,
   formatBpsPercent,
   formatDuration,
   formatUsdc,
-  novateMockClient,
   parseUsdcToUnits,
   useActiveIdentity,
+  useNovateClient,
   utf8ByteLength,
   validatePriceFormula,
   type PriceFormula,
@@ -82,6 +84,8 @@ function parseFormulaFromForm(
 export default function CreateDealPage() {
   const router = useRouter();
   const identity = useActiveIdentity();
+  const client = useNovateClient();
+  const { getExplorerUrl } = useCluster();
 
   const [productName, setProductName] = useState("");
   const [productUrl, setProductUrl] = useState("");
@@ -148,7 +152,7 @@ export default function CreateDealPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!identity.address) {
-      toast.error("Conectá una wallet o seleccioná un rol demo.");
+      toast.error("Conectá tu wallet para publicar el acuerdo.");
       return;
     }
 
@@ -169,7 +173,7 @@ export default function CreateDealPage() {
 
     setIsSubmitting(true);
     try {
-      const { deal } = await novateMockClient.createDeal(
+      const { deal, signature } = await client.createDeal(
         {
           productName,
           productUrl,
@@ -183,7 +187,18 @@ export default function CreateDealPage() {
         },
         identity.address
       );
-      toast.success(`Acuerdo "${deal.productName}" publicado.`);
+      toast.success(`Acuerdo "${deal.productName}" publicado.`, {
+        description: !IS_MOCK_MODE ? (
+          <a
+            href={getExplorerUrl(`/tx/${signature}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            Ver transacción en Explorer
+          </a>
+        ) : undefined,
+      });
       router.push(`/acuerdos/${deal.id}`);
     } catch (err) {
       toast.error(parseTransactionError(err));
@@ -227,7 +242,9 @@ export default function CreateDealPage() {
                   </label>
                   <span
                     className={
-                      nameBytes > 32 ? "text-destructive font-semibold" : "text-muted"
+                      nameBytes > 32
+                        ? "font-semibold text-destructive"
+                        : "text-muted"
                     }
                   >
                     {nameBytes} / 32 bytes
@@ -251,7 +268,9 @@ export default function CreateDealPage() {
                   </label>
                   <span
                     className={
-                      urlBytes > 128 ? "text-destructive font-semibold" : "text-muted"
+                      urlBytes > 128
+                        ? "font-semibold text-destructive"
+                        : "text-muted"
                     }
                   >
                     {urlBytes} / 128 bytes
@@ -588,7 +607,7 @@ export default function CreateDealPage() {
           {/* Resumen lateral */}
           <aside className="space-y-5">
             <div className="sticky top-6 space-y-5">
-              <div className="rounded-2xl border border-border-low bg-card p-5 space-y-4">
+              <div className="space-y-4 rounded-2xl border border-border-low bg-card p-5">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-muted">
                   Resumen del acuerdo
                 </h2>
@@ -599,7 +618,7 @@ export default function CreateDealPage() {
                     <span className="font-mono font-medium">
                       {identity.address
                         ? ellipsify(identity.address, 4)
-                        : "Sin wallet"}
+                        : "Sin conectar"}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
@@ -634,9 +653,20 @@ export default function CreateDealPage() {
                   title="Simulación de un cobro de 100 USDC"
                 />
 
+                {!identity.address && (
+                  <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                    Conectá tu wallet arriba a la derecha para firmar y crear el
+                    acuerdo on-chain.
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={isSubmitting || Boolean(parsedFormula.error)}
+                  disabled={
+                    isSubmitting ||
+                    Boolean(parsedFormula.error) ||
+                    !identity.address
+                  }
                   className="w-full cursor-pointer rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
                 >
                   {isSubmitting ? "Publicando acuerdo..." : "Crear acuerdo"}

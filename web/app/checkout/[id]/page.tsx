@@ -4,26 +4,30 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useCluster } from "../../components/cluster-context";
 import { SplitBreakdownCard, StatusBadge } from "../../components/deal-ui";
 import { NovateShell } from "../../components/novate-shell";
 import { parseTransactionError } from "../../lib/errors";
 import { ellipsify } from "../../lib/explorer";
 import {
+  IS_MOCK_MODE,
   USDC_UNIT,
   calculatePaymentSplit,
   formatUsdc,
-  novateMockClient,
   parseUsdcToUnits,
   useActiveIdentity,
-  useNovateDeal,
+  useNovateClient,
+  useNovateDealState,
 } from "../../lib/novate";
 
-const QUICK_AMOUNTS = ["25", "50", "100", "250"];
+const QUICK_AMOUNTS = ["10", "50", "100", "250"];
 
 export default function CheckoutPage() {
   const params = useParams<{ id: string }>();
-  const deal = useNovateDeal(params.id);
+  const { deal, isLoading, error } = useNovateDealState(params.id);
   const identity = useActiveIdentity();
+  const client = useNovateClient();
+  const { getExplorerUrl } = useCluster();
 
   const [amountInput, setAmountInput] = useState("100");
   const [isPaying, setIsPaying] = useState(false);
@@ -43,11 +47,26 @@ export default function CheckoutPage() {
     );
   }, [deal, parsedAmount]);
 
+  if (isLoading && !deal) {
+    return (
+      <NovateShell>
+        <div className="rounded-2xl border border-border-low bg-card p-8 text-center text-sm text-muted">
+          Cargando checkout del acuerdo...
+        </div>
+      </NovateShell>
+    );
+  }
+
   if (!deal) {
     return (
       <NovateShell>
-        <div className="rounded-2xl border border-border-low bg-card p-8 text-center space-y-3">
+        <div className="space-y-3 rounded-2xl border border-border-low bg-card p-8 text-center">
           <h1 className="text-lg font-bold">Acuerdo no encontrado</h1>
+          {error != null && (
+            <p className="text-xs text-destructive">
+              {parseTransactionError(error)}
+            </p>
+          )}
           <Link
             href="/"
             className="inline-block rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
@@ -68,7 +87,7 @@ export default function CheckoutPage() {
   const handlePay = async (e: FormEvent) => {
     e.preventDefault();
     if (!identity.address) {
-      toast.error("Conectá una wallet o seleccioná el rol Cliente.");
+      toast.error("Conectá tu wallet para pagar en USDC.");
       return;
     }
     if (parsedAmount === null || parsedAmount <= 0n) {
@@ -78,7 +97,7 @@ export default function CheckoutPage() {
 
     setIsPaying(true);
     try {
-      const res = await novateMockClient.payDeal(
+      const res = await client.payDeal(
         deal.id,
         identity.address,
         parsedAmount
@@ -130,7 +149,7 @@ export default function CheckoutPage() {
 
         <form
           onSubmit={handlePay}
-          className="rounded-2xl border border-border-low bg-card p-6 space-y-5"
+          className="space-y-5 rounded-2xl border border-border-low bg-card p-6"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
@@ -139,7 +158,9 @@ export default function CheckoutPage() {
               </label>
               <span className="font-mono text-muted">
                 Cliente:{" "}
-                {identity.address ? ellipsify(identity.address, 4) : "Sin wallet"}
+                {identity.address
+                  ? ellipsify(identity.address, 4)
+                  : "Sin conectar"}
               </span>
             </div>
             <input
@@ -180,9 +201,9 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          <div className="rounded-xl border border-border-low bg-cream/25 p-3 text-xs text-muted space-y-1">
+          <div className="space-y-1 rounded-xl border border-border-low bg-cream/25 p-3 text-xs text-muted">
             <p className="font-semibold text-foreground">
-              Cuentas de destino verificadas contra el acuerdo:
+              Cuentas de destino verificadas contra el acuerdo (ATAs):
             </p>
             <p className="font-mono">Plataforma: {ellipsify(deal.treasury, 6)}</p>
             <p className="font-mono">Dev: {ellipsify(deal.dev, 6)}</p>
@@ -193,6 +214,12 @@ export default function CheckoutPage() {
             <p className="font-mono">Token USDC: {ellipsify(deal.mint, 6)}</p>
           </div>
 
+          {!identity.address && deal.status === "Active" && (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              Conectá tu wallet arriba a la derecha para pagar en USDC.
+            </p>
+          )}
+
           <button
             type="submit"
             disabled={!canPay || isPaying}
@@ -200,17 +227,34 @@ export default function CheckoutPage() {
           >
             {isPaying
               ? "Procesando cobro..."
-              : split
-                ? `Pagar ${formatUsdc(split.gross)} USDC`
-                : "Pagar en USDC"}
+              : !identity.address
+                ? "Conectá wallet para pagar"
+                : split
+                  ? `Pagar ${formatUsdc(split.gross)} USDC`
+                  : "Pagar en USDC"}
           </button>
 
           {lastSignature && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs space-y-1.5">
+            <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs">
               <p className="font-bold text-emerald-700 dark:text-emerald-300">
                 Cobro registrado correctamente
               </p>
-              <p className="font-mono text-muted">Firma (simulada): {lastSignature}</p>
+              {IS_MOCK_MODE ? (
+                <p className="font-mono text-muted">
+                  Firma (simulada): {lastSignature}
+                </p>
+              ) : (
+                <p>
+                  <a
+                    href={getExplorerUrl(`/tx/${lastSignature}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono underline underline-offset-2"
+                  >
+                    Ver transacción en Solana Explorer ({ellipsify(lastSignature, 6)})
+                  </a>
+                </p>
+              )}
               <Link
                 href={`/acuerdos/${deal.id}`}
                 className="inline-block font-semibold underline underline-offset-2"

@@ -140,7 +140,7 @@ export function projectDealState(deal: Deal, nowSec: number): ProjectedDealState
   let monthlyRev = deal.monthlyRevenue;
 
   while (closed < targetPeriod) {
-    const met = curRev >= deal.threshold;
+    const met = curRev > 0n && curRev >= deal.threshold;
     if (met) {
       streak += 1;
       streakRev += curRev;

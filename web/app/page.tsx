@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { DealCard } from "./components/deal-ui";
 import { NovateShell } from "./components/novate-shell";
+import { parseTransactionError } from "./lib/errors";
 import {
   formatUsdc,
   useActiveIdentity,
-  useNovateDeals,
+  useNovateDealsState,
   useNowSeconds,
   type DealStatus,
 } from "./lib/novate";
@@ -23,7 +24,7 @@ const FILTERS: { value: FilterStatus; label: string }[] = [
 ];
 
 export default function HomePage() {
-  const deals = useNovateDeals();
+  const { deals, isLoading, error, refresh } = useNovateDealsState();
   const nowSec = useNowSeconds();
   const identity = useActiveIdentity();
 
@@ -143,18 +144,49 @@ export default function HomePage() {
               ))}
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
-              <input
-                type="checkbox"
-                checked={onlyMine}
-                onChange={(e) => setOnlyMine(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-border"
-              />
-              Solo mis acuerdos ({identity.roleLabel})
-            </label>
+            <div className="flex items-center gap-3">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
+                <input
+                  type="checkbox"
+                  checked={onlyMine}
+                  disabled={!identity.address}
+                  onChange={(e) => setOnlyMine(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-border disabled:opacity-40"
+                />
+                Solo mis acuerdos ({identity.roleLabel})
+              </label>
+
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                className="cursor-pointer rounded-lg border border-border-low bg-card px-2.5 py-1 text-xs font-medium text-muted transition hover:bg-cream hover:text-foreground"
+              >
+                Actualizar
+              </button>
+            </div>
           </div>
 
-          {filteredDeals.length === 0 ? (
+          {error != null && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
+              <span>
+                No se pudieron leer los acuerdos del RPC:{" "}
+                {parseTransactionError(error)}
+              </span>
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                className="cursor-pointer rounded-lg border border-destructive/40 px-3 py-1 font-semibold hover:bg-destructive/10"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
+
+          {isLoading && deals.length === 0 ? (
+            <div className="rounded-2xl border border-border-low bg-card p-10 text-center text-sm text-muted">
+              Cargando acuerdos on-chain...
+            </div>
+          ) : filteredDeals.length === 0 ? (
             <div className="rounded-2xl border border-border-low bg-card p-10 text-center">
               <p className="text-sm font-semibold">
                 No hay acuerdos con los filtros seleccionados.
