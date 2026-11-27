@@ -19,9 +19,10 @@ export async function onRequestGet({
 
   const cache = (globalThis as unknown as { caches?: { default?: EdgeCache } })
     .caches?.default;
-  const cacheKey = new Request(new URL(request.url).toString(), {
-    method: "GET",
-  });
+  // Sin query string: `?cb=123` no puede saltear la caché y forzar lecturas a R2.
+  const keyUrl = new URL(request.url);
+  keyUrl.search = "";
+  const cacheKey = new Request(keyUrl.toString(), { method: "GET" });
   if (cache) {
     const hit = await cache.match(cacheKey).catch(() => undefined);
     if (hit) return hit;
@@ -46,4 +47,8 @@ export async function onRequestGet({
   });
   if (cache) await cache.put(cacheKey, res.clone()).catch(() => undefined);
   return res;
+}
+
+export async function onRequest(): Promise<Response> {
+  return json(405, { error: "method_not_allowed" });
 }
