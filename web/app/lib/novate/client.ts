@@ -1,0 +1,515 @@
+import {
+  calculateBuyout,
+  calculatePaymentSplit,
+  projectDealState,
+  utf8ByteLength,
+  validatePriceFormula,
+} from "./math";
+import { createSeedDeals } from "./mock-data";
+import {
+  DEFAULT_PLATFORM_FEE_BPS,
+  DEFAULT_USDC_MINT,
+  PLATFORM_TREASURY,
+  type BuyoutBreakdown,
+  type CreateDealInput,
+  type Deal,
+  type NovateClient,
+  type PaymentSplit,
+} from "./types";
+
+const STORAGE_KEY = "novate:mock-deals:v1";
+
+type SerializedDeal = Omit<
+  Deal,
+  | "dealId"
+  | "threshold"
+  | "currentPeriodRevenue"
+  | "streakRevenue"
+  | "monthlyRevenue"
+  | "totalPaid"
+  | "totalPlatform"
+  | "totalDev"
+  | "totalOperator"
+  | "boughtPrice"
+  | "priceFormula"
+  | "events"
+> & {
+  dealId: string;
+  threshold: string;
+  currentPeriodRevenue: string;
+  streakRevenue: string;
+  monthlyRevenue: string | null;
+  totalPaid: string;
+  totalPlatform: string;
+  totalDev: string;
+  totalOperator: string;
+  boughtPrice: string | null;
+  priceFormula:
+    | { kind: "fixed"; amount: string }
+    | {
+        kind: "tiers";
+        tiers: { min: string; max: string; price: string }[];
+      }
+    | { kind: "multiple"; multiplier: number };
+  events: Array<{
+    id: string;
+    timestamp: number;
+    type: Deal["events"][number]["type"];
+    actor: string;
+    amount?: string;
+    fee?: string;
+    devShare?: string;
+    operatorShare?: string;
+    signature: string;
+    note?: string;
+  }>;
+};
+
+function serializeDeal(deal: Deal): SerializedDeal {
+  return {
+    ...deal,
+    dealId: deal.dealId.toString(),
+    threshold: deal.threshold.toString(),
+    currentPeriodRevenue: deal.currentPeriodRevenue.toString(),
+    streakRevenue: deal.streakRevenue.toString(),
+    monthlyRevenue: deal.monthlyRevenue?.toString() ?? null,
+    totalPaid: deal.totalPaid.toString(),
+    totalPlatform: deal.totalPlatform.toString(),
+    totalDev: deal.totalDev.toString(),
+    totalOperator: deal.totalOperator.toString(),
+    boughtPrice: deal.boughtPrice?.toString() ?? null,
+    priceFormula:
+      deal.priceFormula.kind === "fixed"
+        ? { kind: "fixed", amount: deal.priceFormula.amount.toString() }
+        : deal.priceFormula.kind === "tiers"
+          ? {
+              kind: "tiers",
+              tiers: deal.priceFormula.tiers.map((t) => ({
+                min: t.min.toString(),
+                max: t.max.toString(),
+                price: t.price.toString(),
+              })),
+            }
+          : deal.priceFormula,
+    events: deal.events.map((ev) => ({
+      ...ev,
+      amount: ev.amount?.toString(),
+      fee: ev.fee?.toString(),
+      devShare: ev.devShare?.toString(),
+      operatorShare: ev.operatorShare?.toString(),
+    })),
+  };
+}
+
+function deserializeDeal(raw: SerializedDeal): Deal {
+  return {
+    ...raw,
+    dealId: BigInt(raw.dealId),
+    threshold: BigInt(raw.threshold),
+    currentPeriodRevenue: BigInt(raw.currentPeriodRevenue),
+    streakRevenue: BigInt(raw.streakRevenue),
+    monthlyRevenue:
+      raw.monthlyRevenue !== null ? BigInt(raw.monthlyRevenue) : null,
+    totalPaid: BigInt(raw.totalPaid),
+    totalPlatform: BigInt(raw.totalPlatform),
+    totalDev: BigInt(raw.totalDev),
+    totalOperator: BigInt(raw.totalOperator),
+    boughtPrice: raw.boughtPrice !== null ? BigInt(raw.boughtPrice) : null,
+    priceFormula:
+      raw.priceFormula.kind === "fixed"
+        ? { kind: "fixed", amount: BigInt(raw.priceFormula.amount) }
+        : raw.priceFormula.kind === "tiers"
+          ? {
+              kind: "tiers",
+              tiers: raw.priceFormula.tiers.map((t) => ({
+                min: BigInt(t.min),
+                max: BigInt(t.max),
+                price: BigInt(t.price),
+              })),
+            }
+          : raw.priceFormula,
+    events: raw.events.map((ev) => ({
+      ...ev,
+      amount: ev.amount !== undefined ? BigInt(ev.amount) : undefined,
+      fee: ev.fee !== undefined ? BigInt(ev.fee) : undefined,
+      devShare: ev.devShare !== undefined ? BigInt(ev.devShare) : undefined,
+      operatorShare:
+        ev.operatorShare !== undefined ? BigInt(ev.operatorShare) : undefined,
+    })),
+  };
+}
+
+const listeners = new Set<() => void>();
+let cachedDeals: Deal[] | null = null;
+
+function notify() {
+  listeners.forEach((cb) => cb());
+}
+
+function nowSeconds(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+function fakeSignature(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 10);
+  const ts = Date.now().toString(36);
+  return `sim${prefix}${ts}${rand}`;
+}
+
+function readStore(): Deal[] {
+  if (typeof window === "undefined") {
+    return createSeedDeals(Math.floor(Date.now() / 1000));
+  }
+  if (cachedDeals) return cachedDeals;
+
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as SerializedDeal[];
+      cachedDeals = parsed.map(deserializeDeal);
+      return cachedDeals;
+    } catch {
+      // Si el almacenamiento local quedó corrupto, regeneramos semilla limpia.
+    }
+  }
+
+  const seeded = createSeedDeals(nowSeconds());
+  writeStore(seeded);
+  return seeded;
+}
+
+function writeStore(deals: Deal[]) {
+  cachedDeals = deals;
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(deals.map(serializeDeal))
+    );
+  }
+  notify();
+}
+
+export function subscribeDeals(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function getDealsSnapshot(): Deal[] {
+  return readStore();
+}
+
+export function resetMockDeals(): Deal[] {
+  const seeded = createSeedDeals(nowSeconds());
+  writeStore(seeded);
+  return seeded;
+}
+
+function applyLazyClose(deal: Deal, nowSec: number): Deal {
+  const projected = projectDealState(deal, nowSec);
+  return {
+    ...deal,
+    closedPeriods: projected.closedPeriods,
+    currentPeriodRevenue: projected.currentPeriodRevenue,
+    streak: projected.streak,
+    streakRevenue: projected.streakRevenue,
+    buyoutUnlocked: projected.buyoutUnlocked,
+    monthlyRevenue: projected.monthlyRevenue,
+  };
+}
+
+/**
+ * Implementación mock de NovateClient.
+ * Cuando exista `web/app/generated/novate` (Codama), solo se reemplaza este módulo
+ * manteniendo exactamente la misma interfaz `NovateClient`.
+ */
+export const novateMockClient: NovateClient = {
+  async listDeals() {
+    return [...readStore()].sort((a, b) => b.createdAt - a.createdAt);
+  },
+
+  async getDeal(id: string) {
+    return readStore().find((d) => d.id === id) ?? null;
+  },
+
+  async createDeal(input: CreateDealInput, devAddress: string) {
+    const name = input.productName.trim();
+    const url = input.productUrl.trim();
+    if (!name || utf8ByteLength(name) > 32) {
+      throw new Error(
+        "El nombre del producto es obligatorio y debe tener hasta 32 bytes."
+      );
+    }
+    if (!url || utf8ByteLength(url) > 128) {
+      throw new Error(
+        "La URL del producto es obligatoria y debe tener hasta 128 bytes."
+      );
+    }
+    if (input.splitDevBps < 0 || input.splitDevBps > 10_000) {
+      throw new Error("El reparto para el dev debe estar entre 0% y 100%.");
+    }
+    if (input.threshold <= 0n) {
+      throw new Error("La meta por período debe ser mayor a 0 USDC.");
+    }
+    if (!Number.isInteger(input.requiredStreak) || input.requiredStreak < 1) {
+      throw new Error(
+        "La cantidad de períodos seguidos debe ser al menos 1."
+      );
+    }
+    if (!Number.isInteger(input.periodSecs) || input.periodSecs <= 0) {
+      throw new Error("La duración del período debe ser mayor a 0 segundos.");
+    }
+    if (
+      !Number.isInteger(input.inactivitySecs) ||
+      input.inactivitySecs <= 0
+    ) {
+      throw new Error(
+        "El plazo máximo sin ventas debe ser mayor a 0 segundos."
+      );
+    }
+    const formulaError = validatePriceFormula(input.priceFormula);
+    if (formulaError) {
+      throw new Error(formulaError);
+    }
+
+    const nowSec = nowSeconds();
+    const deals = readStore();
+    const nextDealNum =
+      deals.reduce((max, d) => (d.dealId > max ? d.dealId : max), 100n) + 1n;
+    const signature = fakeSignature("Create");
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 24);
+
+    const newDeal: Deal = {
+      id: `deal-${nextDealNum.toString()}-${slug || "producto"}`,
+      dealId: nextDealNum,
+      productName: name,
+      productUrl: url,
+      dev: devAddress,
+      operator: null,
+      treasury: PLATFORM_TREASURY,
+      mint: input.mint.trim() || DEFAULT_USDC_MINT,
+      status: "Open",
+      platformFeeBps: DEFAULT_PLATFORM_FEE_BPS,
+      splitDevBps: input.splitDevBps,
+      threshold: input.threshold,
+      requiredStreak: input.requiredStreak,
+      periodSecs: input.periodSecs,
+      inactivitySecs: input.inactivitySecs,
+      priceFormula: input.priceFormula,
+      createdAt: nowSec,
+      acceptedAt: null,
+      lastPaymentAt: null,
+      closedPeriods: 0,
+      currentPeriodRevenue: 0n,
+      streak: 0,
+      streakRevenue: 0n,
+      buyoutUnlocked: false,
+      monthlyRevenue: null,
+      totalPaid: 0n,
+      totalPlatform: 0n,
+      totalDev: 0n,
+      totalOperator: 0n,
+      boughtPrice: null,
+      events: [
+        {
+          id: `ev-${nextDealNum.toString()}-1`,
+          timestamp: nowSec,
+          type: "created",
+          actor: devAddress,
+          signature,
+          note: "Acuerdo creado con reglas inmutables",
+        },
+      ],
+    };
+
+    writeStore([newDeal, ...deals]);
+    return { deal: newDeal, signature };
+  },
+
+  async acceptDeal(id: string, operatorAddress: string) {
+    const deals = readStore();
+    const target = deals.find((d) => d.id === id);
+    if (!target) {
+      throw new Error("No se encontró el acuerdo.");
+    }
+    if (target.status !== "Open") {
+      throw new Error(
+        "Este acuerdo ya fue aceptado o cerrado y no admite un nuevo operador."
+      );
+    }
+
+    const nowSec = nowSeconds();
+    const signature = fakeSignature("Accept");
+    const updated: Deal = {
+      ...target,
+      operator: operatorAddress,
+      status: "Active",
+      acceptedAt: nowSec,
+      events: [
+        ...target.events,
+        {
+          id: `ev-${target.dealId.toString()}-${target.events.length + 1}`,
+          timestamp: nowSec,
+          type: "accepted",
+          actor: operatorAddress,
+          signature,
+          note: "Licencia de operación asignada",
+        },
+      ],
+    };
+
+    writeStore(deals.map((d) => (d.id === id ? updated : d)));
+    return { deal: updated, signature };
+  },
+
+  async payDeal(id: string, payerAddress: string, amount: bigint) {
+    const deals = readStore();
+    const target = deals.find((d) => d.id === id);
+    if (!target) {
+      throw new Error("No se encontró el acuerdo.");
+    }
+    if (target.status !== "Active") {
+      throw new Error(
+        "Solo se puede cobrar en un acuerdo Activo (CA2 / CA4 / CA5)."
+      );
+    }
+    if (amount <= 0n) {
+      throw new Error("El monto a cobrar debe ser mayor a 0 USDC.");
+    }
+
+    const nowSec = nowSeconds();
+    const afterLazyClose = applyLazyClose(target, nowSec);
+    const split: PaymentSplit = calculatePaymentSplit(
+      amount,
+      afterLazyClose.platformFeeBps,
+      afterLazyClose.splitDevBps
+    );
+    const signature = fakeSignature("Pay");
+
+    const updated: Deal = {
+      ...afterLazyClose,
+      lastPaymentAt: nowSec,
+      currentPeriodRevenue: afterLazyClose.currentPeriodRevenue + amount,
+      totalPaid: afterLazyClose.totalPaid + amount,
+      totalPlatform: afterLazyClose.totalPlatform + split.fee,
+      totalDev: afterLazyClose.totalDev + split.dev,
+      totalOperator: afterLazyClose.totalOperator + split.operator,
+      events: [
+        ...afterLazyClose.events,
+        {
+          id: `ev-${afterLazyClose.dealId.toString()}-${afterLazyClose.events.length + 1}`,
+          timestamp: nowSec,
+          type: "paid",
+          actor: payerAddress,
+          amount: split.gross,
+          fee: split.fee,
+          devShare: split.dev,
+          operatorShare: split.operator,
+          signature,
+        },
+      ],
+    };
+
+    writeStore(deals.map((d) => (d.id === id ? updated : d)));
+    return { deal: updated, signature, split };
+  },
+
+  async buyoutDeal(id: string, operatorAddress: string) {
+    const deals = readStore();
+    const target = deals.find((d) => d.id === id);
+    if (!target) {
+      throw new Error("No se encontró el acuerdo.");
+    }
+    if (target.status !== "Active") {
+      throw new Error("El acuerdo debe estar Activo para ejecutar la compra.");
+    }
+    if (target.operator !== operatorAddress) {
+      throw new Error(
+        "Solo el operador titular de la licencia puede ejecutar la compra (CA4)."
+      );
+    }
+
+    const nowSec = nowSeconds();
+    const afterLazyClose = applyLazyClose(target, nowSec);
+    if (!afterLazyClose.buyoutUnlocked) {
+      throw new Error(
+        `La compra aún no está habilitada (racha ${afterLazyClose.streak}/${afterLazyClose.requiredStreak}).`
+      );
+    }
+
+    const calc = calculateBuyout(afterLazyClose, afterLazyClose.monthlyRevenue);
+    if (!calc.ok) {
+      throw new Error(calc.error);
+    }
+
+    const buyout: BuyoutBreakdown = calc.breakdown;
+    const signature = fakeSignature("Buyout");
+    const updated: Deal = {
+      ...afterLazyClose,
+      status: "Bought",
+      boughtPrice: buyout.price,
+      totalPlatform: afterLazyClose.totalPlatform + buyout.fee,
+      totalDev: afterLazyClose.totalDev + buyout.devReceives,
+      events: [
+        ...afterLazyClose.events,
+        {
+          id: `ev-${afterLazyClose.dealId.toString()}-${afterLazyClose.events.length + 1}`,
+          timestamp: nowSec,
+          type: "bought",
+          actor: operatorAddress,
+          amount: buyout.price,
+          fee: buyout.fee,
+          devShare: buyout.devReceives,
+          signature,
+          note: "Compra ejecutada: el operador queda como dueño y termina la intervención de Novate",
+        },
+      ],
+    };
+
+    writeStore(deals.map((d) => (d.id === id ? updated : d)));
+    return { deal: updated, signature, buyout };
+  },
+
+  async revertDeal(id: string, callerAddress: string) {
+    const deals = readStore();
+    const target = deals.find((d) => d.id === id);
+    if (!target) {
+      throw new Error("No se encontró el acuerdo.");
+    }
+    if (target.status !== "Active") {
+      throw new Error("Solo se puede revertir un acuerdo Activo.");
+    }
+
+    const nowSec = nowSeconds();
+    const projected = projectDealState(target, nowSec);
+    if (!projected.canRevert) {
+      throw new Error(
+        `Todavía no venció el plazo sin ventas (faltan ${projected.secondsUntilRevert} s).`
+      );
+    }
+
+    const afterLazyClose = applyLazyClose(target, nowSec);
+    const signature = fakeSignature("Revert");
+    const updated: Deal = {
+      ...afterLazyClose,
+      status: "Reverted",
+      events: [
+        ...afterLazyClose.events,
+        {
+          id: `ev-${afterLazyClose.dealId.toString()}-${afterLazyClose.events.length + 1}`,
+          timestamp: nowSec,
+          type: "reverted",
+          actor: callerAddress,
+          signature,
+          note: "Reversión por falta de ventas: el operador pierde la licencia",
+        },
+      ],
+    };
+
+    writeStore(deals.map((d) => (d.id === id ? updated : d)));
+    return { deal: updated, signature };
+  },
+};

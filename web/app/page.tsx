@@ -1,267 +1,177 @@
 "use client";
 
-import { useState } from "react";
-import { lamports as sol } from "@solana/kit";
-import { toast } from "sonner";
-import { useWallet } from "./lib/wallet/context";
-import { useBalance } from "./lib/hooks/use-balance";
-import { lamportsToSolString } from "./lib/lamports";
-import { useSolanaClient } from "./lib/solana-client-context";
-import { ellipsify } from "./lib/explorer";
-import { GridBackground } from "./components/grid-background";
-import { ThemeToggle } from "./components/theme-toggle";
-import { ClusterSelect } from "./components/cluster-select";
-import { WalletButton } from "./components/wallet-button";
-import { useCluster } from "./components/cluster-context";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { DealCard } from "./components/deal-ui";
+import { NovateShell } from "./components/novate-shell";
+import {
+  formatUsdc,
+  useActiveIdentity,
+  useNovateDeals,
+  useNowSeconds,
+  type DealStatus,
+} from "./lib/novate";
 
-export default function Home() {
-  const { wallet, status } = useWallet();
-  const { cluster, getExplorerUrl } = useCluster();
-  const client = useSolanaClient();
+type FilterStatus = "ALL" | DealStatus;
 
-  const address = wallet?.account.address;
-  const balance = useBalance(address);
-  const [copied, setCopied] = useState(false);
+const FILTERS: { value: FilterStatus; label: string }[] = [
+  { value: "ALL", label: "Todos" },
+  { value: "Open", label: "Abiertos" },
+  { value: "Active", label: "Activos" },
+  { value: "Bought", label: "Comprados" },
+  { value: "Reverted", label: "Revertidos" },
+];
 
-  const handleCopy = async () => {
-    if (!address) return;
-    await navigator.clipboard.writeText(address);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+export default function HomePage() {
+  const deals = useNovateDeals();
+  const nowSec = useNowSeconds();
+  const identity = useActiveIdentity();
 
-  const handleAirdrop = async () => {
-    if (!address) return;
-    try {
-      toast.info("Requesting airdrop...");
-      const sig = await client.airdrop(address, sol(1_000_000_000n));
-      toast.success("Airdrop received!", {
-        description: sig ? (
-          <a
-            href={getExplorerUrl(`/tx/${sig}`)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline"
-          >
-            View transaction
-          </a>
-        ) : undefined,
-      });
-    } catch (err) {
-      console.error("Airdrop failed:", err);
-      const msg = err instanceof Error ? err.message : String(err);
-      const isRateLimited =
-        msg.includes("429") || msg.includes("Internal JSON-RPC error");
-      toast.error(
-        isRateLimited
-          ? "Devnet faucet rate-limited. Use the web faucet instead."
-          : "Airdrop failed. Try again later.",
-        isRateLimited
-          ? {
-              description: (
-                <a
-                  href="https://faucet.solana.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline"
-                >
-                  Open faucet.solana.com
-                </a>
-              ),
-            }
-          : undefined
-      );
+  const [statusFilter, setStatusFilter] = useState<FilterStatus>("ALL");
+  const [onlyMine, setOnlyMine] = useState(false);
+
+  const stats = useMemo(() => {
+    let open = 0;
+    let active = 0;
+    let bought = 0;
+    let volume = 0n;
+    for (const d of deals) {
+      if (d.status === "Open") open += 1;
+      if (d.status === "Active") active += 1;
+      if (d.status === "Bought") bought += 1;
+      volume += d.totalPaid;
     }
-  };
+    return { total: deals.length, open, active, bought, volume };
+  }, [deals]);
+
+  const filteredDeals = useMemo(() => {
+    return deals.filter((deal) => {
+      if (statusFilter !== "ALL" && deal.status !== statusFilter) {
+        return false;
+      }
+      if (onlyMine && identity.address) {
+        const isMine =
+          deal.dev === identity.address || deal.operator === identity.address;
+        if (!isMine) return false;
+      }
+      return true;
+    });
+  }, [deals, statusFilter, onlyMine, identity.address]);
 
   return (
-    <div className="relative min-h-screen bg-background text-foreground">
-      <GridBackground />
-
-      <div className="relative z-10">
-        {/* Header */}
-        <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <span className="text-sm font-semibold tracking-tight">
-            Novate
-          </span>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <ClusterSelect />
-            <WalletButton />
+    <NovateShell>
+      <div className="space-y-8">
+        {/* Hero */}
+        <section className="flex flex-col gap-6 rounded-2xl border border-border-low bg-card/85 p-6 md:flex-row md:items-center md:justify-between">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+              Solana · USDC · Reglas on-chain
+            </p>
+            <h1 className="text-3xl font-black tracking-tight md:text-4xl">
+              Acuerdos de revenue-share con opción de compra
+            </h1>
+            <p className="text-sm leading-relaxed text-muted">
+              Un dev publica su side project con reglas inmutables. Un operador
+              toma la licencia comercial sin capital inicial: cada cobro en USDC
+              se divide en la misma transacción, la racha habilita la compra y
+              la inactividad devuelve el producto al dev.
+            </p>
           </div>
-        </header>
 
-        <main className="mx-auto max-w-6xl px-6">
-          {/* Hero */}
-          <section className="pt-6 pb-20 md:pt-8 md:pb-32">
-            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h1 className="font-black tracking-tight text-foreground">
-                  <span className="block text-7xl md:text-8xl">Novate</span>
-                </h1>
-              </div>
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <Link
+              href="/crear"
+              className="rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground shadow-xs transition hover:bg-primary/90"
+            >
+              + Publicar acuerdo (Dev)
+            </Link>
+            <Link
+              href="/operar"
+              className="rounded-xl border border-border-low bg-cream/60 px-4 py-2.5 text-xs font-semibold transition hover:bg-cream"
+            >
+              Ver abiertos ({stats.open})
+            </Link>
+          </div>
+        </section>
 
-              <div className="flex max-w-2xl flex-col gap-3">
-                <p className="text-base leading-relaxed text-foreground/50">
-                  This program creates a personal vault for each user using a
-                  Program Derived Address (PDA). Connect your wallet, deposit
-                  SOL into your vault, and withdraw it anytime. Only you can
-                  access your funds.
-                </p>
-                <p className="text-sm leading-relaxed text-foreground/40">
-                  The vault is an{" "}
-                  <a
-                    href="https://www.anchor-lang.com/docs/introduction"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2"
-                  >
-                    Anchor
-                  </a>{" "}
-                  program you can deploy to localnet or devnet and modify
-                  yourself. Check the README for setup instructions.
-                </p>
-                <div className="flex flex-wrap gap-4">
-                  <a
-                    href="https://solana.com/docs"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-foreground/70 underline underline-offset-4 transition-colors hover:text-foreground"
-                  >
-                    Solana docs
-                    <span aria-hidden="true">&rarr;</span>
-                  </a>
-                  <a
-                    href="https://www.anchor-lang.com/docs/introduction"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-foreground/70 underline underline-offset-4 transition-colors hover:text-foreground"
-                  >
-                    Anchor docs
-                    <span aria-hidden="true">&rarr;</span>
-                  </a>
-                  <a
-                    href="https://faucet.solana.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-foreground/70 underline underline-offset-4 transition-colors hover:text-foreground"
-                  >
-                    Faucet
-                    <span aria-hidden="true">&rarr;</span>
-                  </a>
-                </div>
-              </div>
+        {/* Métricas resumen */}
+        <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div className="rounded-2xl border border-border-low bg-card p-4">
+            <p className="text-xs text-muted">Acuerdos abiertos</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
+              {stats.open}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border-low bg-card p-4">
+            <p className="text-xs text-muted">Acuerdos activos</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
+              {stats.active}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border-low bg-card p-4">
+            <p className="text-xs text-muted">Comprados</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
+              {stats.bought}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-border-low bg-card p-4">
+            <p className="text-xs text-muted">Facturación acumulada</p>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">
+              {formatUsdc(stats.volume)}{" "}
+              <span className="text-xs font-normal text-muted">USDC</span>
+            </p>
+          </div>
+        </section>
+
+        {/* Filtros y grilla */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  onClick={() => setStatusFilter(f.value)}
+                  className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    statusFilter === f.value
+                      ? "border-foreground/20 bg-primary text-primary-foreground"
+                      : "border-border-low bg-card text-muted hover:bg-cream hover:text-foreground"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
-          </section>
 
-          {/* Template content */}
-          <div className="space-y-10 pb-20">
-            {/* Wallet Balance */}
-            {status === "connected" && address && (
-              <section className="relative w-full overflow-hidden rounded-2xl border border-border-low bg-card px-5 py-5">
-                <div
-                  className="pointer-events-none absolute inset-0 opacity-100 dark:opacity-0"
-                  aria-hidden="true"
-                  style={{
-                    backgroundImage: `
-                      linear-gradient(to right, rgba(0,0,0,0.06) 1px, transparent 1px),
-                      linear-gradient(to bottom, rgba(0,0,0,0.06) 1px, transparent 1px)
-                    `,
-                    backgroundSize: "24px 24px",
-                    mask: "radial-gradient(ellipse 80% 80% at 50% 0%, black, transparent)",
-                    WebkitMask:
-                      "radial-gradient(ellipse 80% 80% at 50% 0%, black, transparent)",
-                  }}
-                />
-                <div
-                  className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-100"
-                  aria-hidden="true"
-                  style={{
-                    backgroundImage: `
-                      linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px),
-                      linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)
-                    `,
-                    backgroundSize: "24px 24px",
-                    mask: "radial-gradient(ellipse 80% 80% at 50% 0%, black, transparent)",
-                    WebkitMask:
-                      "radial-gradient(ellipse 80% 80% at 50% 0%, black, transparent)",
-                  }}
-                />
-                <div className="relative flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cream">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-4 w-4 text-foreground/70"
-                      >
-                        <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" />
-                        <path d="M3 5v14a2 2 0 0 0 2 2h16v-5" />
-                        <path d="M18 12a2 2 0 0 0 0 4h4v-4Z" />
-                      </svg>
-                    </div>
-                    <span className="text-sm font-medium">Wallet Balance</span>
-                    <button
-                      onClick={handleCopy}
-                      className="flex cursor-pointer items-center gap-1.5 font-mono text-xs text-muted transition hover:text-foreground"
-                    >
-                      {ellipsify(address, 4)}
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-3 w-3"
-                      >
-                        {copied ? (
-                          <path d="M20 6 9 17l-5-5" />
-                        ) : (
-                          <>
-                            <rect
-                              width="14"
-                              height="14"
-                              x="8"
-                              y="8"
-                              rx="2"
-                              ry="2"
-                            />
-                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                          </>
-                        )}
-                      </svg>
-                    </button>
-                  </div>
-                  {cluster !== "mainnet" && (
-                    <button
-                      onClick={handleAirdrop}
-                      className="cursor-pointer rounded-lg border border-border-low px-3 py-1.5 text-xs font-medium transition hover:bg-cream"
-                    >
-                      Airdrop
-                    </button>
-                  )}
-                </div>
-                <p className="relative mt-4 font-mono text-4xl font-bold tabular-nums tracking-tight">
-                  {balance.lamports != null
-                    ? lamportsToSolString(balance.lamports)
-                    : "\u2014"}
-                  <span className="ml-1.5 text-lg font-normal text-muted">
-                    SOL
-                  </span>
-                </p>
-              </section>
-            )}
-
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted">
+              <input
+                type="checkbox"
+                checked={onlyMine}
+                onChange={(e) => setOnlyMine(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-border"
+              />
+              Solo mis acuerdos ({identity.roleLabel})
+            </label>
           </div>
-        </main>
+
+          {filteredDeals.length === 0 ? (
+            <div className="rounded-2xl border border-border-low bg-card p-10 text-center">
+              <p className="text-sm font-semibold">
+                No hay acuerdos con los filtros seleccionados.
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                Cambiá el filtro o publicá un nuevo acuerdo como dev.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredDeals.map((deal) => (
+                <DealCard key={deal.id} deal={deal} nowSec={nowSec} />
+              ))}
+            </div>
+          )}
+        </section>
       </div>
-    </div>
+    </NovateShell>
   );
 }
