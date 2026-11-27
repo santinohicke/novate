@@ -2,7 +2,7 @@
 
 Novate is a hackathon project running on **Solana devnet with test USDC**. It has **not been audited** by a third party. Do not use it with real funds.
 
-The full internal review (in Spanish, with file and line evidence for every point) is in [`docs/sdd/changes/pulido/security-review.md`](docs/sdd/changes/pulido/security-review.md).
+This document summarizes the internal security review, which checked every point against the code and the test suite.
 
 ## Threat model
 **Assets:** USDC moving through each payment and buyout; the rules of each deal (split, target, streak, period, inactivity window, buyout price); the operating license (who is the operator of an `Active` deal); and the image storage in the team's Cloudflare account.

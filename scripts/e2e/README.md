@@ -13,4 +13,3 @@ node flow.mjs publish                # después: edit3, offer submit 40, counter
 - Claves: `\wsl$\Ubuntu\home\santino\.config\solana\novate\{dev,operator,payer}.json` (fuera del repo).
 - El estado de la corrida (id del acuerdo) queda en `flow.json` (ignorado por git).
 - La subida de imágenes solo funciona contra https://novate.pages.dev (`BASE=https://novate.pages.dev node flow.mjs upload`).
-- Resultado de la primera corrida: `docs/sdd/changes/negociacion/e2e.md`.
