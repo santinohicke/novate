@@ -83,7 +83,7 @@ Para la demo local, levantá Surfpool (`surfpool start --offline --no-deploy`) y
 ## Equipo
 - Santino Hickethier: backend y program.
 - Agustín Bravo: diseño y front.
-- Santiago Longarini.
+- Santiago Longarini: producto.
 
 ## Licencia
 MIT

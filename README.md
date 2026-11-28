@@ -168,7 +168,7 @@ A dev can sell from their own site without writing code. In **My Listings** (or 
 ## Team
 - Santino Hickethier: backend and program.
 - Agustín Bravo: design and front end.
-- Santiago Longarini.
+- Santiago Longarini: product.
 
 ## License
 [MIT](LICENSE)
