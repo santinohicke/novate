@@ -22,8 +22,8 @@ import {
   useActiveIdentity,
 } from "../lib/novate";
 import { useCluster } from "./cluster-context";
-import { ClusterSelect } from "./cluster-select";
 import { ThemeToggle } from "./theme-toggle";
+import { BrandMark } from "./brand-mark";
 import { WalletButton } from "./wallet-button";
 
 const GITHUB_URL = "https://github.com/santinohicke/novate";
@@ -91,13 +91,8 @@ function BrandLogo({ onClick }: { onClick?: () => void }) {
       onClick={onClick}
       className="inline-flex min-h-10 shrink-0 items-center gap-2.5 rounded-full pr-1 font-display text-lg font-bold tracking-tight text-foreground"
     >
-      <span
-        aria-hidden="true"
-        className="inline-flex size-8 items-center justify-center rounded-full bg-accent font-display text-sm font-bold text-accent-foreground"
-      >
-        N
-      </span>
-      <span>Novate</span>
+      <BrandMark className="h-7 w-auto shrink-0 text-foreground" />
+      <span className="text-xl lowercase leading-none">novate</span>
     </Link>
   );
 }
@@ -193,6 +188,12 @@ export function NovateShell({
       visible: true,
     },
     {
+      href: "/publicar",
+      label: t(lang, "Publish project", "Publicar proyecto"),
+      active: pathname.startsWith("/publicar"),
+      visible: true,
+    },
+    {
       href: "/mis-publicaciones",
       label: t(lang, "My Listings", "Mis publicaciones"),
       active: pathname.startsWith("/mis-publicaciones"),
@@ -256,7 +257,6 @@ export function NovateShell({
           <div className="hidden items-center gap-2 lg:flex">
             <LanguageSwitch lang={lang} setLang={setLang} />
             <ThemeToggle />
-            <ClusterSelect />
             <WalletButton />
           </div>
 
@@ -332,7 +332,6 @@ export function NovateShell({
                 <LanguageSwitch lang={lang} setLang={setLang} />
                 <ThemeToggle />
               </div>
-              <ClusterSelect />
             </div>
           </div>
         </div>

@@ -15,7 +15,7 @@
   --muted-foreground: #5C5A52;
   --border: #ECE6DC;
   --border-strong: #D6CEC0;
-  --accent: #C6F24E;
+  --accent: #A3F52B;
   --accent-foreground: #16150F;
   --accent-ink: #3F6212;
   --accent-soft: #ECFCCB;
@@ -105,18 +105,18 @@
   --muted-foreground: #A3A199;
   --border: #2A2B25;
   --border-strong: #3C3E35;
-  --accent: #C6F24E;
+  --accent: #A3F52B;
   --accent-foreground: #16150F;
-  --accent-ink: #C6F24E;
-  --accent-soft: rgb(198 242 78 / 0.14);
-  --ring: #C6F24E;
+  --accent-ink: #A3F52B;
+  --accent-soft: rgb(163 245 43 / 0.14);
+  --ring: #A3F52B;
   --destructive: #F87171;
   --destructive-foreground: #16150F;
 
   /* Glow del hero en oscuro (lima #BEF264 al 8%) */
   --glow: radial-gradient(
     ellipse 60% 55% at 45% 42%,
-    rgb(190 242 100 / 0.1),
+    rgb(163 245 43 / 0.1),
     transparent 72%
   );
 
@@ -133,7 +133,7 @@
 
   --status-active-bg: rgb(198 242 78 / 0.14);
   --status-active-border: rgb(198 242 78 / 0.34);
-  --status-active-fg: #C6F24E;
+  --status-active-fg: #A3F52B;
 
   --status-bought-bg: rgb(192 132 252 / 0.14);
   --status-bought-border: rgb(192 132 252 / 0.34);

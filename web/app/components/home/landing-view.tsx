@@ -3,12 +3,10 @@
 import {
   ArrowRight,
   ExternalLink,
-  Pause,
-  Play,
   RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { parseTransactionError } from "../../lib/errors";
 import { t, useLanguage } from "../../lib/i18n";
 import {
@@ -32,7 +30,6 @@ export function LandingView() {
   const { deals, isLoading, error, refresh } = useNovateDealsState();
   const { cluster, getExplorerUrl } = useCluster();
   const { lang } = useLanguage();
-  const [tickerPaused, setTickerPaused] = useState(false);
 
   const openDeals = useMemo(
     () =>
@@ -77,13 +74,6 @@ export function LandingView() {
         "Cada cobro en USDC se reparte solo en la misma transacción."
       ),
     },
-  ];
-
-  const tickerItems = [
-    t(lang, "No intermediaries", "Sin intermediarios"),
-    t(lang, "Automatic split", "Reparto automático"),
-    t(lang, "Forced buyout", "Compra forzosa"),
-    t(lang, "Zero trust cost", "Costo cero de confianza"),
   ];
 
   const trustReasons = [
@@ -277,71 +267,6 @@ export function LandingView() {
           </ol>
         </section>
 
-        {/* 3. Banda en movimiento (solo CSS, se detiene con foco/hover/botón y prefers-reduced-motion) */}
-        <section
-          aria-label={t(lang, "Key guarantees", "Garantías clave")}
-          className="marquee-group relative overflow-hidden rounded-2xl border border-border bg-surface py-4"
-        >
-          <div className="flex items-center gap-3 px-4">
-            <div className="min-w-0 flex-1 overflow-hidden">
-              <div
-                className={`flex w-max items-center gap-6 whitespace-nowrap motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:gap-x-6 motion-reduce:gap-y-2 motion-reduce:whitespace-normal ${
-                  tickerPaused ? "" : "animate-marquee"
-                }`}
-                style={
-                  tickerPaused ? { animationPlayState: "paused" } : undefined
-                }
-              >
-                <div className="flex items-center gap-6">
-                  {tickerItems.map((item) => (
-                    <span
-                      key={item}
-                      className="inline-flex items-center gap-6 font-display text-base font-semibold tracking-tight text-foreground sm:text-lg"
-                    >
-                      <span>{item}</span>
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 rounded-full bg-accent-ink"
-                      />
-                    </span>
-                  ))}
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="flex items-center gap-6 motion-reduce:hidden"
-                >
-                  {tickerItems.map((item) => (
-                    <span
-                      key={`dup-${item}`}
-                      className="inline-flex items-center gap-6 font-display text-base font-semibold tracking-tight text-foreground sm:text-lg"
-                    >
-                      <span>{item}</span>
-                      <span className="size-1.5 rounded-full bg-accent-ink" />
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setTickerPaused((prev) => !prev)}
-              aria-pressed={tickerPaused}
-              aria-label={
-                tickerPaused
-                  ? t(lang, "Resume moving band", "Reanudar banda")
-                  : t(lang, "Pause moving band", "Pausar banda")
-              }
-              className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-card/80 after:absolute after:-inset-1 after:content-[''] motion-reduce:hidden"
-            >
-              {tickerPaused ? (
-                <Play size={14} strokeWidth={2} aria-hidden="true" />
-              ) : (
-                <Pause size={14} strokeWidth={2} aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </section>
 
         {/* 4. Proyectos abiertos (6 más recientes o estado vacío con acción) */}
         <section
@@ -463,7 +388,7 @@ export function LandingView() {
             </div>
           </div>
 
-          <div className="divide-y divide-border border-y border-border md:col-span-7">
+          <div className="divide-y divide-border md:col-span-7">
             {trustReasons.map((reason) => (
               <div key={reason.title} className="space-y-1.5 py-5 first:pt-0 md:first:pt-0">
                 <h3 className="font-display text-lg font-semibold text-foreground">
