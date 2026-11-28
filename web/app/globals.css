@@ -257,7 +257,8 @@
 
 .text-hero {
   font-family: var(--font-display);
-  font-size: clamp(2.75rem, 7vw, 5.5rem);
+  /* Escala también con la altura: en pantallas bajas (laptops) los botones quedan a la vista */
+  font-size: clamp(2.5rem, min(7vw, 10.5vh), 5.5rem);
   line-height: 1.03;
   letter-spacing: -0.025em;
 }
@@ -310,5 +311,18 @@
   .animate-sheet-in,
   .animate-marquee {
     animation: none;
+  }
+}
+
+/* Hero en pantallas bajas (por ejemplo laptops de 600–760px de alto): menos aire arriba y entre bloques */
+@media (min-width: 768px) and (max-height: 760px) {
+  .landing-top {
+    padding-top: 1.5rem;
+  }
+  .hero-stack > :not(:last-child) {
+    margin-bottom: 1.25rem;
+  }
+  .hero-stack > :not(:first-child) {
+    margin-top: 0;
   }
 }
