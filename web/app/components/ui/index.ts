@@ -31,11 +31,7 @@ export {
   signingPhaseLabel,
   type SigningPhase,
 } from "./signing-status";
-export {
-  StatusChip,
-  dealStatusToTone,
-  type StatusTone,
-} from "./status-chip";
+export { StatusChip, dealStatusToTone, type StatusTone } from "./status-chip";
 export {
   Table,
   TableBody,

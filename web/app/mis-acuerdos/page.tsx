@@ -3,11 +3,7 @@
 import { Briefcase, RefreshCw, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
-import {
-  CategoryBadge,
-  CoverImage,
-  StatusBadge,
-} from "../components/deal-ui";
+import { CategoryBadge, CoverImage, StatusBadge } from "../components/deal-ui";
 import { NovateShell } from "../components/novate-shell";
 import {
   Button,
@@ -142,10 +138,7 @@ export default function MisAcuerdosPage() {
               const splitOpBps = 10_000 - deal.splitDevBps;
 
               return (
-                <Card
-                  key={deal.id}
-                  className="flex flex-col overflow-hidden"
-                >
+                <Card key={deal.id} className="flex flex-col overflow-hidden">
                   <CoverImage
                     src={deal.imageUrl}
                     alt={deal.productName}

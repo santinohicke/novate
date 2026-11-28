@@ -128,8 +128,7 @@ export function useNovateDealState(id: string): {
       deal: mockDeal,
       isLoading: false,
       error: null,
-      refresh: async () =>
-        getDealsSnapshot().find((d) => d.id === id) ?? null,
+      refresh: async () => getDealsSnapshot().find((d) => d.id === id) ?? null,
     };
   }
 

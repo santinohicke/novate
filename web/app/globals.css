@@ -4,27 +4,28 @@
 
 :root {
   /* Claro cálido (fuente de verdad: diseno.md) */
-  --background: #FBF8F3;
-  --foreground: #16150F;
-  --card: #FFFFFF;
-  --card-foreground: #16150F;
-  --popover: #FFFFFF;
-  --popover-foreground: #16150F;
-  --surface: #F4EFE6;
-  --surface-hover: #EBE4D7;
-  --muted-foreground: #5C5A52;
-  --border: #ECE6DC;
-  --border-strong: #D6CEC0;
-  --accent: #A3F52B;
-  --accent-foreground: #16150F;
-  --accent-ink: #3F6212;
-  --accent-soft: #ECFCCB;
-  --ring: #3F6212;
-  --destructive: #DC2626;
-  --destructive-foreground: #FFFFFF;
+  --background: #fbf8f3;
+  --foreground: #16150f;
+  --card: #ffffff;
+  --card-foreground: #16150f;
+  --popover: #ffffff;
+  --popover-foreground: #16150f;
+  --surface: #f4efe6;
+  --surface-hover: #ebe4d7;
+  --muted-foreground: #5c5a52;
+  --border: #ece6dc;
+  --border-strong: #d6cec0;
+  --accent: #a3f52b;
+  --accent-foreground: #16150f;
+  --accent-ink: #3f6212;
+  --accent-soft: #ecfccb;
+  --ring: #3f6212;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
 
   /* Glow del hero (lima #D9F99D 35% + durazno #FED7AA 25%, muy difuso) */
-  --glow: radial-gradient(
+  --glow:
+    radial-gradient(
       ellipse 55% 55% at 32% 42%,
       rgb(217 249 157 / 0.4),
       transparent 72%
@@ -37,43 +38,43 @@
 
   /* Header en burbuja */
   --header-glass: rgb(255 255 255 / 0.9);
-  --shadow-card-hover: 0 1px 2px rgb(22 21 15 / 0.06),
-    0 12px 24px rgb(22 21 15 / 0.08);
-  --shadow-bubble: 0 1px 2px rgb(22 21 15 / 0.06),
-    0 10px 28px rgb(22 21 15 / 0.08);
-  --shadow-popover: 0 2px 4px rgb(22 21 15 / 0.06),
-    0 14px 32px rgb(22 21 15 / 0.12);
+  --shadow-card-hover:
+    0 1px 2px rgb(22 21 15 / 0.06), 0 12px 24px rgb(22 21 15 / 0.08);
+  --shadow-bubble:
+    0 1px 2px rgb(22 21 15 / 0.06), 0 10px 28px rgb(22 21 15 / 0.08);
+  --shadow-popover:
+    0 2px 4px rgb(22 21 15 / 0.06), 0 14px 32px rgb(22 21 15 / 0.12);
 
   /* Chips de estado (un tono por estado, >= 4.5:1) */
-  --status-open-bg: #E0F2FE;
-  --status-open-border: #BAE6FD;
-  --status-open-fg: #0369A1;
+  --status-open-bg: #e0f2fe;
+  --status-open-border: #bae6fd;
+  --status-open-fg: #0369a1;
 
-  --status-active-bg: #ECFCCB;
-  --status-active-border: #BEF264;
-  --status-active-fg: #3F6212;
+  --status-active-bg: #ecfccb;
+  --status-active-border: #bef264;
+  --status-active-fg: #3f6212;
 
-  --status-bought-bg: #F3E8FF;
-  --status-bought-border: #D8B4FE;
-  --status-bought-fg: #6B21A8;
+  --status-bought-bg: #f3e8ff;
+  --status-bought-border: #d8b4fe;
+  --status-bought-fg: #6b21a8;
 
-  --status-reverted-bg: #F1EFEA;
-  --status-reverted-border: #D6D1C7;
-  --status-reverted-fg: #4B4942;
+  --status-reverted-bg: #f1efea;
+  --status-reverted-border: #d6d1c7;
+  --status-reverted-fg: #4b4942;
 
-  --status-waiting-bg: #FEF3C7;
-  --status-waiting-border: #FCD34D;
-  --status-waiting-fg: #92400E;
+  --status-waiting-bg: #fef3c7;
+  --status-waiting-border: #fcd34d;
+  --status-waiting-fg: #92400e;
 
-  --status-danger-bg: #FEE2E2;
-  --status-danger-border: #FCA5A5;
-  --status-danger-fg: #B91C1C;
+  --status-danger-bg: #fee2e2;
+  --status-danger-border: #fca5a5;
+  --status-danger-fg: #b91c1c;
 
   /* Indicadores de red */
-  --cluster-mainnet: #16A34A;
-  --cluster-devnet: #0284C7;
-  --cluster-testnet: #D97706;
-  --cluster-localnet: #78716C;
+  --cluster-mainnet: #16a34a;
+  --cluster-devnet: #0284c7;
+  --cluster-testnet: #d97706;
+  --cluster-localnet: #78716c;
 
   /* Alias semánticos para superficies existentes hasta T2/T3 */
   --primary: var(--accent);
@@ -94,24 +95,24 @@
 
 .dark {
   /* Oscuro (fuente de verdad: diseno.md) */
-  --background: #0E0F0C;
-  --foreground: #F4F2EC;
+  --background: #0e0f0c;
+  --foreground: #f4f2ec;
   --card: #171815;
-  --card-foreground: #F4F2EC;
-  --popover: #1B1D18;
-  --popover-foreground: #F4F2EC;
-  --surface: #1F211C;
-  --surface-hover: #282B24;
-  --muted-foreground: #A3A199;
-  --border: #2A2B25;
-  --border-strong: #3C3E35;
-  --accent: #A3F52B;
-  --accent-foreground: #16150F;
-  --accent-ink: #A3F52B;
+  --card-foreground: #f4f2ec;
+  --popover: #1b1d18;
+  --popover-foreground: #f4f2ec;
+  --surface: #1f211c;
+  --surface-hover: #282b24;
+  --muted-foreground: #a3a199;
+  --border: #2a2b25;
+  --border-strong: #3c3e35;
+  --accent: #a3f52b;
+  --accent-foreground: #16150f;
+  --accent-ink: #a3f52b;
   --accent-soft: rgb(163 245 43 / 0.14);
-  --ring: #A3F52B;
-  --destructive: #F87171;
-  --destructive-foreground: #16150F;
+  --ring: #a3f52b;
+  --destructive: #f87171;
+  --destructive-foreground: #16150f;
 
   /* Glow del hero en oscuro (lima #BEF264 al 8%) */
   --glow: radial-gradient(
@@ -129,32 +130,32 @@
   /* Chips de estado en oscuro */
   --status-open-bg: rgb(56 189 248 / 0.14);
   --status-open-border: rgb(56 189 248 / 0.34);
-  --status-open-fg: #7DD3FC;
+  --status-open-fg: #7dd3fc;
 
   --status-active-bg: rgb(198 242 78 / 0.14);
   --status-active-border: rgb(198 242 78 / 0.34);
-  --status-active-fg: #A3F52B;
+  --status-active-fg: #a3f52b;
 
   --status-bought-bg: rgb(192 132 252 / 0.14);
   --status-bought-border: rgb(192 132 252 / 0.34);
-  --status-bought-fg: #D8B4FE;
+  --status-bought-fg: #d8b4fe;
 
   --status-reverted-bg: rgb(163 161 153 / 0.14);
   --status-reverted-border: rgb(163 161 153 / 0.32);
-  --status-reverted-fg: #D4D2CA;
+  --status-reverted-fg: #d4d2ca;
 
   --status-waiting-bg: rgb(251 191 36 / 0.14);
   --status-waiting-border: rgb(251 191 36 / 0.34);
-  --status-waiting-fg: #FCD34D;
+  --status-waiting-fg: #fcd34d;
 
   --status-danger-bg: rgb(248 113 113 / 0.14);
   --status-danger-border: rgb(248 113 113 / 0.34);
-  --status-danger-fg: #FCA5A5;
+  --status-danger-fg: #fca5a5;
 
-  --cluster-mainnet: #4ADE80;
-  --cluster-devnet: #38BDF8;
-  --cluster-testnet: #FACC15;
-  --cluster-localnet: #A3A199;
+  --cluster-mainnet: #4ade80;
+  --cluster-devnet: #38bdf8;
+  --cluster-testnet: #facc15;
+  --cluster-localnet: #a3a199;
 }
 
 @theme inline {
@@ -266,8 +267,16 @@
 .bg-hero-glow {
   background-image: var(--glow);
   /* Desvanece todos los bordes de la caja: el brillo nunca muestra un rectángulo */
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 35%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 35%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 35%,
+    transparent 100%
+  );
 }
 
 @keyframes novate-sheet-in {
@@ -340,6 +349,18 @@ body {
   width: 100vw;
   pointer-events: none;
   /* se desvanece arriba y abajo para fundirse con el resto de la página */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 72%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 14%,
+    #000 72%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 14%,
+    #000 72%,
+    transparent 100%
+  );
 }

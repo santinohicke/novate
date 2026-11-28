@@ -27,7 +27,11 @@ export default function ComoFuncionaPage() {
     },
     {
       num: "02",
-      title: t(lang, "Negotiate (private, optional)", "Negociar (privado, opcional)"),
+      title: t(
+        lang,
+        "Negotiate (private, optional)",
+        "Negociar (privado, opcional)"
+      ),
       body: t(
         lang,
         "Operators can sign published terms directly or open a private terms-only negotiation (no chat). Dev and operator exchange counter-offers without altering the public listing; only the two parties see it on the web.",
@@ -67,11 +71,7 @@ export default function ComoFuncionaPage() {
     },
     {
       num: "06",
-      title: t(
-        lang,
-        "Buyout (Bought)",
-        "Compra (Comprado)"
-      ),
+      title: t(lang, "Buyout (Bought)", "Compra (Comprado)"),
       body: t(
         lang,
         "Once the streak reaches the required count, buyout is permanently unlocked and the price is fixed. The operator buys the business outright with one payment. If they don't pay, the program collects it anyway: their share of every checkout payment goes to the dev until the price is covered (forced buyout). In Bought state, Novate's intervention ends.",
@@ -131,11 +131,7 @@ export default function ComoFuncionaPage() {
       ),
     },
     {
-      q: t(
-        lang,
-        "Does Novate charge a fee?",
-        "¿Cobra comisión Novate?"
-      ),
+      q: t(lang, "Does Novate charge a fee?", "¿Cobra comisión Novate?"),
       a: t(
         lang,
         "Yes, a fixed 3% platform fee (300 bps) on every USDC checkout payment (before splitting the remaining 97% net between dev and operator) and on the remaining balance paid in a buyout transaction. Publishing, editing, negotiating, and reverting carry no Novate fee beyond Solana network transaction fees and refundable account rent.",
@@ -204,10 +200,7 @@ export default function ComoFuncionaPage() {
         </section>
 
         {/* Roles */}
-        <section
-          aria-labelledby="how-roles-heading"
-          className="space-y-4"
-        >
+        <section aria-labelledby="how-roles-heading" className="space-y-4">
           <h2
             id="how-roles-heading"
             className="font-display text-2xl font-semibold tracking-tight"
@@ -251,10 +244,7 @@ export default function ComoFuncionaPage() {
         </section>
 
         {/* Ciclo completo */}
-        <section
-          aria-labelledby="how-lifecycle-heading"
-          className="space-y-4"
-        >
+        <section aria-labelledby="how-lifecycle-heading" className="space-y-4">
           <h2
             id="how-lifecycle-heading"
             className="font-display text-2xl font-semibold tracking-tight"

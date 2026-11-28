@@ -315,7 +315,10 @@ export default function MisPublicacionesPage() {
                               {deal.productName}
                             </h2>
                             <StatusBadge status={deal.status} lang={lang} />
-                            <CategoryBadge category={deal.category} lang={lang} />
+                            <CategoryBadge
+                              category={deal.category}
+                              lang={lang}
+                            />
                             <Chip size="sm" className="tabular-nums">
                               v{deal.termsVersion}
                             </Chip>
@@ -522,9 +525,7 @@ export default function MisPublicacionesPage() {
                           </div>
 
                           <div className="grid gap-4 sm:grid-cols-2">
-                            <Field
-                              label={t(lang, "Category", "Categoría")}
-                            >
+                            <Field label={t(lang, "Category", "Categoría")}>
                               {({ id, describedBy, invalid }) => (
                                 <Select
                                   id={id}

@@ -135,7 +135,10 @@ export function calculatePaymentSplit(
 /**
  * Cierre perezoso de períodos vencidos hasta `nowSec`, replicando P9 del program.
  */
-export function projectDealState(deal: Deal, nowSec: number): ProjectedDealState {
+export function projectDealState(
+  deal: Deal,
+  nowSec: number
+): ProjectedDealState {
   if (deal.status !== "Active" || deal.acceptedAt === null) {
     return {
       closedPeriods: deal.closedPeriods,

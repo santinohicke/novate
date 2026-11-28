@@ -93,7 +93,11 @@ export function WalletButton() {
                 <div className="space-y-2.5 rounded-xl border border-border bg-surface px-3 py-3 text-xs leading-relaxed text-muted-foreground">
                   <p>
                     <span className="font-semibold text-foreground">
-                      {t(lang, "No Solana wallet found in this browser.", "No encontramos una wallet de Solana en este navegador.")}
+                      {t(
+                        lang,
+                        "No Solana wallet found in this browser.",
+                        "No encontramos una wallet de Solana en este navegador."
+                      )}
                     </span>{" "}
                     {t(
                       lang,
@@ -104,7 +108,10 @@ export function WalletButton() {
                   <div className="flex flex-wrap gap-2">
                     {[
                       { name: "Phantom", href: "https://phantom.com/download" },
-                      { name: "Solflare", href: "https://solflare.com/download" },
+                      {
+                        name: "Solflare",
+                        href: "https://solflare.com/download",
+                      },
                     ].map((w) => (
                       <a
                         key={w.name}

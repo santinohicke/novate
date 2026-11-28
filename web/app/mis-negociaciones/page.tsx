@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  ArrowLeftRight,
-  Clock,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowLeftRight, Clock, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -94,7 +90,9 @@ function OfferComparisonTable({
       published: deal
         ? `${deal.requiredStreak} ${t(lang, "periods", "períodos")}`
         : "—",
-      differs: deal ? negotiation.requiredStreak !== deal.requiredStreak : false,
+      differs: deal
+        ? negotiation.requiredStreak !== deal.requiredStreak
+        : false,
     },
     {
       label: t(lang, "Period / Inactivity", "Período / Sin ventas"),
@@ -209,19 +207,12 @@ function NegotiationCard({
       : t(lang, "Waiting for the dev", "Esperando al dev");
 
   return (
-    <Card
-      className={
-        isMyTurn ? "border-border-strong" : undefined
-      }
-    >
+    <Card className={isMyTurn ? "border-border-strong" : undefined}>
       <CardHeader className="space-y-3">
         {/* Estado del turno arriba en una frase */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {isExpired ? (
-            <StatusChip
-              tone="reverted"
-              label={t(lang, "Expired", "Vencida")}
-            />
+            <StatusChip tone="reverted" label={t(lang, "Expired", "Vencida")} />
           ) : isMyTurn ? (
             <StatusChip
               tone="waiting"
@@ -270,9 +261,7 @@ function NegotiationCard({
           </CardTitle>
 
           <p className="text-xs text-muted-foreground">
-            {role === "Dev"
-              ? t(lang, "Operator:", "Operador:")
-              : "Dev:"}{" "}
+            {role === "Dev" ? t(lang, "Operator:", "Operador:") : "Dev:"}{" "}
             <span className="font-mono tabular-nums text-foreground">
               {ellipsify(counterparty, 6)}
             </span>{" "}

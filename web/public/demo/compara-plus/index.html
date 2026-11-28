@@ -1,79 +1,293 @@
 <!doctype html>
 <html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Compará+ · El precio justo, antes de comprar</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<style>
-  :root { --blue:#1F4BFF; --blue-dark:#1534C4; --red:#E0263C; --ink:#0F1222; --muted:#4B5068; --line:#E3E6F0; --bg:#F6F7FB; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.6 "Archivo", system-ui, sans-serif; color:var(--ink); background:#fff; }
-  .demo { background:var(--bg); color:var(--muted); font-size:14px; text-align:center; padding:8px 16px; border-bottom:1px solid var(--line); }
-  .demo strong, .demo a { color:var(--ink); }
-  header { max-width:1120px; margin:0 auto; padding:18px 20px; display:flex; align-items:center; justify-content:space-between; }
-  .logo { font-weight:800; font-size:24px; }
-  .logo span { color:var(--blue); }
-  .cta-sm { border:1.5px solid var(--ink); border-radius:8px; padding:8px 14px; font-weight:600; text-decoration:none; color:var(--ink); }
-  .hero { background:var(--blue); color:#fff; }
-  .hero-in { max-width:1120px; margin:0 auto; padding:64px 20px; display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
-  h1 { font-size:clamp(2.3rem, 5.5vw, 4rem); line-height:1.02; letter-spacing:-0.025em; margin:0 0 18px; font-weight:800; }
-  .lead { font-size:19px; color:#DCE3FF; max-width:36ch; margin:0 0 28px; }
-  .btn { display:inline-flex; align-items:center; min-height:50px; padding:0 24px; border-radius:10px; background:#fff; color:var(--blue-dark); font-weight:800; text-decoration:none; }
-  .btn:focus-visible, .cta-sm:focus-visible { outline:3px solid #FFD43B; outline-offset:3px; }
-  .popup { background:#fff; color:var(--ink); border-radius:14px; box-shadow:0 30px 60px -30px rgba(0,0,0,.5); overflow:hidden; max-width:420px; margin-left:auto; }
-  .popup-head { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); font-weight:800; }
-  .popup-head small { color:var(--muted); font-weight:400; }
-  .item { padding:14px 16px; border-bottom:1px solid var(--line); }
-  .item h3 { margin:0 0 8px; font-size:16px; }
-  .store { display:flex; justify-content:space-between; font-size:15px; padding:4px 0; }
-  .best { color:#0F7A3D; font-weight:800; }
-  .fake { margin:10px 16px 16px; background:#FDE7EA; color:#9B1426; border-radius:10px; padding:10px 12px; font-size:14px; font-weight:600; }
-  .how { max-width:1120px; margin:0 auto; padding:64px 20px; }
-  .how h2 { font-size:30px; margin:0 0 28px; }
-  .cols { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; }
-  .col h3 { margin:0 0 6px; }
-  .col p { margin:0; color:var(--muted); }
-  .col .tag { display:inline-block; background:var(--red); color:#fff; font-weight:800; font-size:13px; padding:2px 10px; border-radius:6px; margin-bottom:10px; }
-  footer { max-width:1120px; margin:0 auto; padding:0 20px 32px; color:var(--muted); font-size:14px; }
-  @media (max-width: 860px) { .hero-in, .cols { grid-template-columns:1fr; } .popup { margin:0 auto; } }
-</style>
-</head>
-<body>
-<div class="demo" role="note">Proyecto <strong>ficticio</strong> de ejemplo para la demo de Novate. Tiendas y precios inventados. <a href="https://novate.pages.dev/explorar">Ver en Novate</a></div>
-<header><div class="logo">Compará<span>+</span></div><a class="cta-sm" href="https://novate.pages.dev/explorar">Ver en Novate</a></header>
-<main>
-  <div class="hero">
-    <div class="hero-in">
-      <div>
-        <h1>¿Es oferta o te están verseando?</h1>
-        <p class="lead">Una extensión de Chrome que, mientras mirás un producto, te muestra el precio en otras tiendas y si el "descuento" es real.</p>
-        <a class="btn" href="https://novate.pages.dev/explorar">Ver el proyecto en Novate</a>
-      </div>
-      <div class="popup" aria-label="Vista de ejemplo de la extensión">
-        <div class="popup-head">Compará+<small>3 tiendas encontradas</small></div>
-        <div class="item">
-          <h3>Auriculares inalámbricos X200</h3>
-          <div class="store"><span>Tienda Uno (estás acá)</span><span>$ 89.990</span></div>
-          <div class="store"><span>MegaShop</span><span class="best">$ 74.500 · el más barato</span></div>
-          <div class="store"><span>ElectroSur</span><span>$ 81.200</span></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Compará+ · El precio justo, antes de comprar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --blue: #1f4bff;
+        --blue-dark: #1534c4;
+        --red: #e0263c;
+        --ink: #0f1222;
+        --muted: #4b5068;
+        --line: #e3e6f0;
+        --bg: #f6f7fb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.6 "Archivo",
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: #fff;
+      }
+      .demo {
+        background: var(--bg);
+        color: var(--muted);
+        font-size: 14px;
+        text-align: center;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .demo strong,
+      .demo a {
+        color: var(--ink);
+      }
+      header {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .logo {
+        font-weight: 800;
+        font-size: 24px;
+      }
+      .logo span {
+        color: var(--blue);
+      }
+      .cta-sm {
+        border: 1.5px solid var(--ink);
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-weight: 600;
+        text-decoration: none;
+        color: var(--ink);
+      }
+      .hero {
+        background: var(--blue);
+        color: #fff;
+      }
+      .hero-in {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 64px 20px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 48px;
+        align-items: center;
+      }
+      h1 {
+        font-size: clamp(2.3rem, 5.5vw, 4rem);
+        line-height: 1.02;
+        letter-spacing: -0.025em;
+        margin: 0 0 18px;
+        font-weight: 800;
+      }
+      .lead {
+        font-size: 19px;
+        color: #dce3ff;
+        max-width: 36ch;
+        margin: 0 0 28px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 50px;
+        padding: 0 24px;
+        border-radius: 10px;
+        background: #fff;
+        color: var(--blue-dark);
+        font-weight: 800;
+        text-decoration: none;
+      }
+      .btn:focus-visible,
+      .cta-sm:focus-visible {
+        outline: 3px solid #ffd43b;
+        outline-offset: 3px;
+      }
+      .popup {
+        background: #fff;
+        color: var(--ink);
+        border-radius: 14px;
+        box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+        max-width: 420px;
+        margin-left: auto;
+      }
+      .popup-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        font-weight: 800;
+      }
+      .popup-head small {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .item {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .item h3 {
+        margin: 0 0 8px;
+        font-size: 16px;
+      }
+      .store {
+        display: flex;
+        justify-content: space-between;
+        font-size: 15px;
+        padding: 4px 0;
+      }
+      .best {
+        color: #0f7a3d;
+        font-weight: 800;
+      }
+      .fake {
+        margin: 10px 16px 16px;
+        background: #fde7ea;
+        color: #9b1426;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .how {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 64px 20px;
+      }
+      .how h2 {
+        font-size: 30px;
+        margin: 0 0 28px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px;
+      }
+      .col h3 {
+        margin: 0 0 6px;
+      }
+      .col p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .col .tag {
+        display: inline-block;
+        background: var(--red);
+        color: #fff;
+        font-weight: 800;
+        font-size: 13px;
+        padding: 2px 10px;
+        border-radius: 6px;
+        margin-bottom: 10px;
+      }
+      footer {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 20px 32px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      @media (max-width: 860px) {
+        .hero-in,
+        .cols {
+          grid-template-columns: 1fr;
+        }
+        .popup {
+          margin: 0 auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo" role="note">
+      Proyecto <strong>ficticio</strong> de ejemplo para la demo de Novate.
+      Tiendas y precios inventados.
+      <a href="https://novate.pages.dev/explorar">Ver en Novate</a>
+    </div>
+    <header>
+      <div class="logo">Compará<span>+</span></div>
+      <a class="cta-sm" href="https://novate.pages.dev/explorar"
+        >Ver en Novate</a
+      >
+    </header>
+    <main>
+      <div class="hero">
+        <div class="hero-in">
+          <div>
+            <h1>¿Es oferta o te están verseando?</h1>
+            <p class="lead">
+              Una extensión de Chrome que, mientras mirás un producto, te
+              muestra el precio en otras tiendas y si el "descuento" es real.
+            </p>
+            <a class="btn" href="https://novate.pages.dev/explorar"
+              >Ver el proyecto en Novate</a
+            >
+          </div>
+          <div class="popup" aria-label="Vista de ejemplo de la extensión">
+            <div class="popup-head">
+              Compará+<small>3 tiendas encontradas</small>
+            </div>
+            <div class="item">
+              <h3>Auriculares inalámbricos X200</h3>
+              <div class="store">
+                <span>Tienda Uno (estás acá)</span><span>$ 89.990</span>
+              </div>
+              <div class="store">
+                <span>MegaShop</span
+                ><span class="best">$ 74.500 · el más barato</span>
+              </div>
+              <div class="store">
+                <span>ElectroSur</span><span>$ 81.200</span>
+              </div>
+            </div>
+            <p class="fake">
+              El "40% OFF" de esta tienda se calcula sobre un precio que
+              subieron la semana pasada.
+            </p>
+          </div>
         </div>
-        <p class="fake">El "40% OFF" de esta tienda se calcula sobre un precio que subieron la semana pasada.</p>
       </div>
-    </div>
-  </div>
-  <section class="how">
-    <h2>Funciona sola mientras navegás</h2>
-    <div class="cols">
-      <div class="col"><span class="tag">1</span><h3>Detecta el producto</h3><p>Reconoce lo que estás mirando en las tiendas online más usadas.</p></div>
-      <div class="col"><span class="tag">2</span><h3>Busca en otras tiendas</h3><p>Compara el mismo modelo y te muestra el más barato, con envío incluido.</p></div>
-      <div class="col"><span class="tag">3</span><h3>Mira el historial</h3><p>Guarda el precio de los últimos 90 días para descubrir descuentos inflados.</p></div>
-    </div>
-  </section>
-</main>
-<footer>Compará+ es un proyecto ficticio creado para mostrar Novate en la Dev3pack Global Hackathon 2026. Las tiendas y los precios son inventados.</footer>
-</body>
+      <section class="how">
+        <h2>Funciona sola mientras navegás</h2>
+        <div class="cols">
+          <div class="col">
+            <span class="tag">1</span>
+            <h3>Detecta el producto</h3>
+            <p>
+              Reconoce lo que estás mirando en las tiendas online más usadas.
+            </p>
+          </div>
+          <div class="col">
+            <span class="tag">2</span>
+            <h3>Busca en otras tiendas</h3>
+            <p>
+              Compara el mismo modelo y te muestra el más barato, con envío
+              incluido.
+            </p>
+          </div>
+          <div class="col">
+            <span class="tag">3</span>
+            <h3>Mira el historial</h3>
+            <p>
+              Guarda el precio de los últimos 90 días para descubrir descuentos
+              inflados.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      Compará+ es un proyecto ficticio creado para mostrar Novate en la Dev3pack
+      Global Hackathon 2026. Las tiendas y los precios son inventados.
+    </footer>
+  </body>
 </html>

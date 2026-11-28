@@ -10,5 +10,9 @@ const outDir = new URL("../app/generated/novate", import.meta.url);
 
 const idl = JSON.parse(readFileSync(idlPath, "utf8"));
 const codama = createFromRoot(rootNodeFromAnchor(idl));
-await codama.accept(renderVisitor(decodeURIComponent(outDir.pathname).replace(/^\/([A-Za-z]:)/, "$1")));
+await codama.accept(
+  renderVisitor(
+    decodeURIComponent(outDir.pathname).replace(/^\/([A-Za-z]:)/, "$1")
+  )
+);
 console.log("Cliente Codama generado en app/generated/novate");

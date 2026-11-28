@@ -340,14 +340,17 @@ export function NovateShell({
         </div>
       )}
 
-
       {/* Solo en simulación local (NEXT_PUBLIC_NOVATE_MOCK=1) */}
       {IS_MOCK_MODE && (
         <div className="border-b border-border bg-surface/70">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-status-waiting-border bg-status-waiting-bg px-2.5 py-0.5 font-medium text-status-waiting-fg">
-                {t(lang, "Local simulation (MOCK=1)", "Simulación local (MOCK=1)")}
+                {t(
+                  lang,
+                  "Local simulation (MOCK=1)",
+                  "Simulación local (MOCK=1)"
+                )}
               </span>
               {identity.source === "wallet" ? (
                 <span className="text-muted-foreground">

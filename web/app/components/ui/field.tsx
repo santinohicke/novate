@@ -39,8 +39,7 @@ export function Field({
   const id = providedId ?? autoId;
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
-  const describedBy =
-    [errorId, hintId].filter(Boolean).join(" ") || undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className={`space-y-1.5 ${className}`}>
@@ -78,7 +77,10 @@ export function Field({
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p id={hintId} className="text-xs leading-relaxed text-muted-foreground">
+        <p
+          id={hintId}
+          className="text-xs leading-relaxed text-muted-foreground"
+        >
           {hint}
         </p>
       ) : null}

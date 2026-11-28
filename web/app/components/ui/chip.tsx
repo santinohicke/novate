@@ -16,8 +16,7 @@ export function Chip({
   children,
   className = "",
 }: ChipProps) {
-  const sizeClass =
-    size === "sm" ? "px-3 py-1 text-xs" : "px-4 py-1.5 text-sm";
+  const sizeClass = size === "sm" ? "px-3 py-1 text-xs" : "px-4 py-1.5 text-sm";
 
   const toneClass = active
     ? "border-accent bg-accent text-accent-foreground font-semibold"

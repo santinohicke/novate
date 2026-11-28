@@ -68,7 +68,10 @@ export function TableRow({
   ...props
 }: HTMLAttributes<HTMLTableRowElement>) {
   return (
-    <tr className={`transition-colors hover:bg-surface/50 ${className}`} {...props}>
+    <tr
+      className={`transition-colors hover:bg-surface/50 ${className}`}
+      {...props}
+    >
       {children}
     </tr>
   );

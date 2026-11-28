@@ -5,3 +5,6 @@ app/generated
 .agents
 agent
 pnpm-workspace.yaml
+out
+.wrangler
+next-env.d.ts

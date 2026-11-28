@@ -52,9 +52,7 @@ export function PaymentButtonPanel({
     try {
       await navigator.clipboard.writeText(generated.html);
       setCopied(true);
-      toast.success(
-        t(lang, "HTML snippet copied", "Código HTML copiado")
-      );
+      toast.success(t(lang, "HTML snippet copied", "Código HTML copiado"));
       setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error(

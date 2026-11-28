@@ -192,8 +192,7 @@ export function mapOnchainDeal(account: Account<CodamaDeal>): Deal {
     imageUrl: data.imageUrl,
     termsVersion: data.termsVersion,
     dev: data.dev,
-    operator:
-      data.operator === SYSTEM_PROGRAM_ADDRESS ? null : data.operator,
+    operator: data.operator === SYSTEM_PROGRAM_ADDRESS ? null : data.operator,
     treasury: data.treasury,
     mint: data.mint,
     status,
@@ -204,7 +203,8 @@ export function mapOnchainDeal(account: Account<CodamaDeal>): Deal {
     periodSecs: Number(data.periodSecs),
     inactivitySecs: Number(data.inactivitySecs),
     priceFormula: mapPriceFormula(data.price),
-    createdAt: data.acceptedAt > 0n ? Number(data.acceptedAt) : Number(data.dealId),
+    createdAt:
+      data.acceptedAt > 0n ? Number(data.acceptedAt) : Number(data.dealId),
     acceptedAt: data.acceptedAt === 0n ? null : Number(data.acceptedAt),
     lastPaymentAt:
       data.lastPaymentAt === 0n ? null : Number(data.lastPaymentAt),
@@ -230,7 +230,10 @@ export function mapOnchainDeal(account: Account<CodamaDeal>): Deal {
   return deal;
 }
 
-export async function deriveAta(owner: Address, mint: Address): Promise<Address> {
+export async function deriveAta(
+  owner: Address,
+  mint: Address
+): Promise<Address> {
   const [pda] = await findAssociatedTokenPda({
     owner,
     mint,
@@ -537,7 +540,11 @@ export function createOnchainNovateClient({
       return { signature };
     },
 
-    async acceptDeal(id: string, _operatorAddress: string, expectedVersion: number) {
+    async acceptDeal(
+      id: string,
+      _operatorAddress: string,
+      expectedVersion: number
+    ) {
       const activeSigner = requireSigner();
       if (!isAddress(id)) {
         throw new Error("La dirección del acuerdo no es válida.");
@@ -645,7 +652,9 @@ export function createOnchainNovateClient({
         commitment: "confirmed",
       });
       if (onchain.data.status !== CodamaDealStatus.Active) {
-        throw new Error("El acuerdo debe estar Activo para ejecutar la compra.");
+        throw new Error(
+          "El acuerdo debe estar Activo para ejecutar la compra."
+        );
       }
       if (onchain.data.operator !== activeSigner.address) {
         throw new Error("Solo el operador titular puede ejecutar la compra.");
@@ -759,7 +768,8 @@ export function createOnchainNovateClient({
       });
       const signature = await send({ instructions: [ix] });
       const negotiation = await fetchOnchainNegotiation(rpc, negotiationPda);
-      if (!negotiation) throw new Error("No se encontró la negociación creada.");
+      if (!negotiation)
+        throw new Error("No se encontró la negociación creada.");
       await onMutated?.(dealId);
       return { negotiation, signature };
     },

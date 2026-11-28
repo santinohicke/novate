@@ -4,11 +4,7 @@ import { Loader2 } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export type ButtonVariant =
-  | "primary"
-  | "secondary"
-  | "ghost"
-  | "destructive"
-  | "outline-destructive";
+  "primary" | "secondary" | "ghost" | "destructive" | "outline-destructive";
 
 export type ButtonSize = "sm" | "md" | "lg" | "icon";
 
@@ -16,8 +12,7 @@ const BASE_CLASSES =
   "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap touch-manipulation select-none transition-[transform,background-color,border-color,color,box-shadow,filter] duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary:
-    "bg-accent text-accent-foreground font-semibold hover:brightness-95",
+  primary: "bg-accent text-accent-foreground font-semibold hover:brightness-95",
   secondary:
     "border border-border bg-card text-foreground font-semibold hover:bg-surface hover:border-border-strong",
   ghost:

@@ -444,7 +444,9 @@ export const novateMockClient: NovateClient = {
       throw new Error("No se encontró el acuerdo.");
     }
     if (target.dev !== devAddress) {
-      throw new Error("NotAParty: Solo el dev dueño puede editar la publicación.");
+      throw new Error(
+        "NotAParty: Solo el dev dueño puede editar la publicación."
+      );
     }
     if (target.status !== "Open") {
       throw new Error("DealNotOpen: Solo se puede editar un acuerdo Abierto.");
@@ -592,7 +594,10 @@ export const novateMockClient: NovateClient = {
     );
     let forcedComplete = false;
     if (afterLazyClose.buyoutUnlocked) {
-      const calc = calculateBuyout(afterLazyClose, afterLazyClose.monthlyRevenue);
+      const calc = calculateBuyout(
+        afterLazyClose,
+        afterLazyClose.monthlyRevenue
+      );
       if (calc.ok) {
         const redirected =
           split.operator < calc.breakdown.price
@@ -602,7 +607,8 @@ export const novateMockClient: NovateClient = {
         split.dev += redirected;
         afterLazyClose.buyoutPaid += redirected;
         forcedComplete = redirected > 0n && redirected === calc.breakdown.price;
-        if (forcedComplete) afterLazyClose.boughtPrice = calc.breakdown.totalPrice;
+        if (forcedComplete)
+          afterLazyClose.boughtPrice = calc.breakdown.totalPrice;
       }
     }
     const signature = fakeSignature("Pay");

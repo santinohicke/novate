@@ -13,8 +13,7 @@ export const NOVATE_PROGRAM_ID = NOVATE_PROGRAM_ADDRESS;
 export const DEFAULT_PLATFORM_FEE_BPS = 300;
 
 /** Wallet treasury fija del program para la hackathon (P3 / P5). */
-export const PLATFORM_TREASURY =
-  "Hb1CnZXcmijNohCdwP5QcJQaPxf5RN6Dzpcek5sYRm8S";
+export const PLATFORM_TREASURY = "Hb1CnZXcmijNohCdwP5QcJQaPxf5RN6Dzpcek5sYRm8S";
 
 /** Mint de USDC de prueba tomado de NEXT_PUBLIC_USDC_MINT (fallback devnet). */
 export const DEFAULT_USDC_MINT =
@@ -74,12 +73,7 @@ export type PriceFormula =
   | { kind: "multiple"; multiplier: number };
 
 export type DealEventType =
-  | "created"
-  | "terms_updated"
-  | "accepted"
-  | "paid"
-  | "bought"
-  | "reverted";
+  "created" | "terms_updated" | "accepted" | "paid" | "bought" | "reverted";
 
 export type DealEvent = {
   id: string;
