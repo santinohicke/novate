@@ -68,7 +68,7 @@ export function LandingView() {
     },
     {
       num: "03",
-      title: t(lang, "Get paid automatically", "Cobrá automático"),
+      title: t(lang, "Get paid automatically", "Cobrá automáticamente"),
       body: t(
         lang,
         "Every USDC payment splits on-chain in one transaction.",
@@ -187,11 +187,11 @@ export function LandingView() {
                     {t(
                       lang,
                       openDeals.length === 1
-                        ? "open project"
-                        : "open projects",
+                        ? "available project"
+                        : "available projects",
                       openDeals.length === 1
-                        ? "proyecto abierto"
-                        : "proyectos abiertos"
+                        ? "proyecto disponible"
+                        : "proyectos disponibles"
                     )}{" "}
                     ·{" "}
                     {formatUsdc(totalPaidUsdc, {
@@ -266,7 +266,7 @@ export function LandingView() {
         </section>
 
 
-        {/* 4. Proyectos abiertos (6 más recientes o estado vacío con acción) */}
+        {/* 4. Proyectos disponibles (6 más recientes o estado vacío con acción) */}
         <section
           aria-labelledby="home-open-deals-heading"
           className="space-y-6"
@@ -276,7 +276,7 @@ export function LandingView() {
               id="home-open-deals-heading"
               className="font-display text-2xl font-semibold tracking-tight sm:text-3xl"
             >
-              {t(lang, "Open projects", "Proyectos abiertos")}
+              {t(lang, "Available projects", "Proyectos disponibles")}
             </h2>
             <Link
               href="/explorar"
@@ -293,8 +293,8 @@ export function LandingView() {
                 <p className="text-sm text-status-danger-fg">
                   {t(
                     lang,
-                    "Could not load open projects from Solana:",
-                    "No se pudieron cargar los proyectos abiertos desde Solana:"
+                    "Could not load available projects from Solana:",
+                    "No se pudieron cargar los proyectos disponibles desde Solana:"
                   )}{" "}
                   {parseTransactionError(error, lang)}
                 </p>
@@ -321,8 +321,8 @@ export function LandingView() {
                   <p className="font-display text-lg font-semibold text-foreground">
                     {t(
                       lang,
-                      "No open projects yet.",
-                      "Todavía no hay proyectos abiertos."
+                      "No available projects yet.",
+                      "Todavía no hay proyectos disponibles."
                     )}
                   </p>
                   <p className="text-sm text-muted-foreground">

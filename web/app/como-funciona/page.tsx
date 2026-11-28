@@ -241,8 +241,8 @@ export default function ComoFuncionaPage() {
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {t(
                     lang,
-                    "Explores open projects and either signs published terms or proposes custom terms privately. Operates and markets the product without upfront capital, earns their share of every USDC payment, unlocks the buyout option by hitting consecutive period goals, and can buy full ownership.",
-                    "Explora proyectos abiertos y firma lo publicado o propone condiciones en privado. Opera y vende el producto sin poner capital inicial, cobra su porcentaje de cada venta en USDC, desbloquea la opción de compra cumpliendo la racha de metas y puede quedarse como dueño."
+                    "Explores available projects and either signs published terms or proposes custom terms privately. Operates and markets the product without upfront capital, earns their share of every USDC payment, unlocks the buyout option by hitting consecutive period goals, and can buy full ownership.",
+                    "Explora proyectos disponibles y firma lo publicado o propone condiciones en privado. Opera y vende el producto sin poner capital inicial, cobra su porcentaje de cada venta en USDC, desbloquea la opción de compra cumpliendo la racha de metas y puede quedarse como dueño."
                   )}
                 </p>
               </CardContent>

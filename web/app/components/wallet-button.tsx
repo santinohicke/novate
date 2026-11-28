@@ -90,13 +90,34 @@ export function WalletButton() {
             </p>
             <div className="space-y-1.5">
               {connectors.length === 0 ? (
-                <p className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-                  {t(
-                    lang,
-                    "No compatible extension detected (Phantom, Solflare, Backpack). In mock mode you can use the demo roles below.",
-                    "No se detectó una extensión compatible (Phantom, Solflare, Backpack). En modo demo podés usar los roles abajo."
-                  )}
-                </p>
+                <div className="space-y-2.5 rounded-xl border border-border bg-surface px-3 py-3 text-xs leading-relaxed text-muted-foreground">
+                  <p>
+                    <span className="font-semibold text-foreground">
+                      {t(lang, "No Solana wallet found in this browser.", "No encontramos una wallet de Solana en este navegador.")}
+                    </span>{" "}
+                    {t(
+                      lang,
+                      "Install one (it's free), switch it to devnet (test network, no real money) and reload this page.",
+                      "Instalá una (es gratis), pasala a devnet (red de prueba, sin plata real) y recargá esta página."
+                    )}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { name: "Phantom", href: "https://phantom.com/download" },
+                      { name: "Solflare", href: "https://solflare.com/download" },
+                    ].map((w) => (
+                      <a
+                        key={w.name}
+                        href={w.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-9 items-center rounded-full border border-border-strong bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        {t(lang, `Get ${w.name}`, `Instalar ${w.name}`)}
+                      </a>
+                    ))}
+                  </div>
+                </div>
               ) : (
                 connectors.map((connector) => (
                   <button

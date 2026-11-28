@@ -46,6 +46,8 @@ export function HeroDots({ className = "" }: { className?: string }) {
     let cols = 0;
     let rows = 0;
     let values = new Float32Array(0);
+    // Atenuación por punto: cerca del texto los puntos casi no se encienden (evita ruido visual).
+    let damp = new Float32Array(0);
     let base: Rgb = [22, 21, 15];
     let accent: Rgb = [163, 245, 43];
     let baseAlpha = 0.14;
@@ -72,7 +74,33 @@ export function HeroDots({ className = "" }: { className?: string }) {
       cols = Math.ceil(width / SPACING);
       rows = Math.ceil(height / SPACING);
       values = new Float32Array(cols * rows);
+      computeDamp(rect);
       draw();
+    };
+
+    // Zonas de texto del hero (título, subtítulo, botones, cifras), con un margen alrededor.
+    const computeDamp = (canvasRect: DOMRect) => {
+      damp = new Float32Array(cols * rows).fill(1);
+      const stack = canvas.parentElement?.querySelector(".hero-stack");
+      if (!stack) return;
+      const PAD = 18;
+      const zones = [...stack.children].map((el) => {
+        const b = el.getBoundingClientRect();
+        return {
+          l: b.left - canvasRect.left - PAD,
+          t: b.top - canvasRect.top - PAD,
+          r: b.right - canvasRect.left + PAD,
+          b: b.bottom - canvasRect.top + PAD,
+        };
+      });
+      const off = SPACING / 2;
+      for (let row = 0; row < rows; row++) {
+        const y = off + row * SPACING;
+        for (let c = 0; c < cols; c++) {
+          const x = off + c * SPACING;
+          if (zones.some((z) => x >= z.l && x <= z.r && y >= z.t && y <= z.b)) damp[row * cols + c] = 0.18;
+        }
+      }
     };
 
     // Ola de bienvenida: cruza en diagonal en ~2,6 s, más ancha que el cursor para que se note.
@@ -113,7 +141,8 @@ export function HeroDots({ className = "" }: { className?: string }) {
           const v = values[i] + (target - values[i]) * EASE;
           values[i] = v < 0.002 ? 0 : v;
           if (values[i] > 0) active = true;
-          const lit = values[i];
+          const dmp = damp[i] ?? 1;
+          const lit = values[i] * dmp;
           const radius = BASE_R + lit * (LIT_R - BASE_R);
           ctx.beginPath();
           ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -124,7 +153,7 @@ export function HeroDots({ className = "" }: { className?: string }) {
             const bb = Math.round(base[2] + (accent[2] - base[2]) * k);
             ctx.fillStyle = `rgba(${rr},${gg},${bb},${baseAlpha + k * (1 - baseAlpha)})`;
           } else {
-            ctx.fillStyle = `rgba(${base[0]},${base[1]},${base[2]},${baseAlpha})`;
+            ctx.fillStyle = `rgba(${base[0]},${base[1]},${base[2]},${dmp < 1 ? baseAlpha * 0.55 : baseAlpha})`;
           }
           ctx.fill();
         }
@@ -163,6 +192,8 @@ export function HeroDots({ className = "" }: { className?: string }) {
       kick();
     });
     ro.observe(canvas);
+    const stackEl = canvas.parentElement?.querySelector(".hero-stack");
+    if (stackEl) ro.observe(stackEl);
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible) kick();
