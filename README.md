@@ -12,7 +12,7 @@
 
 ## The problem
 Thousands of developer side projects are finished, have a domain and a few users, and make between $0 and $300 a month. They die because the developer has no time for marketing and sales.
-On the other side there are growth and sales people who could grow them, but they don't have $10,000 to buy them, and they don't trust running someone else's business without a contract.
+On the other side there are growth and sales people who could grow them, but they can't build or maintain software, and buying a project blind is a gamble: they want proof it makes money before paying for it. Novate lets them try before they buy.
 
 ## The solution
 Novate turns the product into an **on-chain agreement (a "deal")** between the developer and an operator:
@@ -20,7 +20,7 @@ Novate turns the product into an **on-chain agreement (a "deal")** between the d
 1. The **dev publishes** the product (link, category, description and cover image) with its terms: revenue split, monthly target, inactivity window and the buyout price (fixed, tiered by revenue, or a multiple of monthly revenue). While nobody has taken it, the dev can **edit** or **unpublish** it.
 2. An **operator accepts what was published** (stating the version they saw) or opens a **private negotiation**: offer and counter-offer, terms only, until one party accepts the other's last offer. On acceptance the operator holds the **operating license** on-chain and the terms are locked.
 3. Every sale of the product is paid in USDC through Novate's checkout, and the program **splits it instantly**: the dev's share, the operator's share and a small platform fee (3%).
-4. If the operator beats the target for the required number of consecutive periods, the **buyout unlocks** at the agreed price. From then on the operator is committed: **the operator's share of every payment goes to the dev until the price is paid** (forced buyout), or the operator pays the rest at once. When it completes, the business belongs to the operator and Novate steps out.
+4. If the operator beats the target for the required number of consecutive periods, the **buyout unlocks** at the agreed price and the operator **buys the business outright with one payment** (`buyout`). If they don't pay, the program collects it anyway: **the operator's share of every payment goes to the dev until the price is covered** (forced buyout). Either way, when it completes the business belongs to the operator and Novate steps out.
 5. If the inactivity window passes with no sales **before** the buyout unlocks, **the license goes back to the dev** (anyone can trigger the revert).
 6. The dev and the operator are always different wallets.
 
@@ -42,7 +42,7 @@ flowchart LR
     P -->|instant split| S[3% platform · dev · operator]
     S --> P
     P -->|target met N periods in a row| U[Buyout unlocked]
-    U -->|operator share pays the price| F[Bought<br/>forced buyout or buyout]
+    U -->|operator pays the price at once,<br/>or their share covers it| F[Bought<br/>buyout or forced buyout]
     D -->|no sales within inactivity window,<br/>buyout not unlocked| R[Reverted<br/>revert: license back to dev]
 ```
 
@@ -78,7 +78,7 @@ There is **no vault**: the program never holds tokens. Every payment moves direc
 | `accept_negotiation` | dev or operator | Accepts the other party's last offer; the deal takes those terms and becomes `Active`. |
 | `close_negotiation` | dev or operator | Closes a negotiation and returns the rent to the operator. |
 | `pay` | customer | Pays an `Active` deal in USDC; splits it (fee, dev, operator), closes elapsed periods and applies the forced buyout once unlocked. |
-| `buyout` | operator | Pays the rest of the buyout price at once; deal becomes `Bought`. |
+| `buyout` | operator | Pays the buyout price (or what's left of it) at once, the normal path; deal becomes `Bought`. |
 | `revert` | anyone | Returns the license to the dev after the inactivity window with no sales, if the buyout hasn't unlocked; deal becomes `Reverted`. |
 
 Invariants enforced by the program and covered by tests: `fee + dev + operator == amount` on every payment (rounding remainder goes to the dev), all arithmetic is integer and overflow-checked, destination token accounts are validated against the deal (owner and mint) on every instruction, `Bought` and `Reverted` are final, and terms never change after acceptance.

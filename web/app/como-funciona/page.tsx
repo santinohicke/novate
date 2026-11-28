@@ -69,13 +69,13 @@ export default function ComoFuncionaPage() {
       num: "06",
       title: t(
         lang,
-        "Forced buyout & Buyout (Bought)",
-        "Compra forzosa y Compra (Comprado)"
+        "Buyout (Bought)",
+        "Compra (Comprado)"
       ),
       body: t(
         lang,
-        "Once the streak reaches the required count, buyout is permanently unlocked and the price is fixed. From then on, the operator's share of every checkout payment goes to the dev toward the buyout price until completed, or the operator can pay the remaining balance at once. In Bought state, Novate's intervention ends.",
-        "Cuando la racha llega a la cantidad requerida, la compra queda habilitada para siempre y se fija el precio. Desde ese momento, la parte del operador de cada cobro va al dev hasta completar el precio (compra forzosa), o el operador puede pagar el resto de una vez. En Comprado termina la intervención de Novate."
+        "Once the streak reaches the required count, buyout is permanently unlocked and the price is fixed. The operator buys the business outright with one payment. If they don't pay, the program collects it anyway: their share of every checkout payment goes to the dev until the price is covered (forced buyout). In Bought state, Novate's intervention ends.",
+        "Cuando la racha llega a la cantidad requerida, la compra queda habilitada para siempre y se fija el precio. El operador compra el negocio con un solo pago. Si no paga, el program cobra igual: su parte de cada cobro va al dev hasta cubrir el precio (compra forzosa). En Comprado termina la intervención de Novate."
       ),
     },
     {
@@ -241,8 +241,8 @@ export default function ComoFuncionaPage() {
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {t(
                     lang,
-                    "Explores available projects and either signs published terms or proposes custom terms privately. Operates and markets the product without upfront capital, earns their share of every USDC payment, unlocks the buyout option by hitting consecutive period goals, and can buy full ownership.",
-                    "Explora proyectos disponibles y firma lo publicado o propone condiciones en privado. Opera y vende el producto sin poner capital inicial, cobra su porcentaje de cada venta en USDC, desbloquea la opción de compra cumpliendo la racha de metas y puede quedarse como dueño."
+                    "Explores available projects and either signs published terms or proposes custom terms privately. Operates and markets the product without writing code, earns their share of every USDC payment, and proves it's profitable before buying: hitting consecutive period goals unlocks the option to buy full ownership.",
+                    "Explora proyectos disponibles y firma lo publicado o propone condiciones en privado. Opera y vende el producto sin programar, cobra su porcentaje de cada venta en USDC y comprueba que rinde antes de comprarlo: cumplir la racha de metas habilita la compra del negocio."
                   )}
                 </p>
               </CardContent>
