@@ -5,12 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { parseTransactionError } from "../lib/errors";
 import { t, useLanguage } from "../lib/i18n";
-import {
-  DEAL_CATEGORIES,
-  useNovateDealsState,
-  type DealCategory,
-  type PriceFormula,
-} from "../lib/novate";
+import { DEAL_CATEGORIES, useNovateDealsState, type DealCategory, type PriceFormula } from "../lib/novate";
 import { ProjectCard } from "./home/project-card";
 import { NovateShell } from "./novate-shell";
 import { Button, buttonVariants, Card, CardContent, DealCardSkeleton } from "./ui";
@@ -31,15 +26,18 @@ function OptionList<V extends string | number>({
   options,
   value,
   onChange,
+  onPick,
 }: {
   name: string;
   legend: string;
   options: Option<V>[];
   value: V;
   onChange: (v: V) => void;
+  /** Se llama al elegir con el mouse o el dedo (no con las flechas, que solo mueven la selección). */
+  onPick: () => void;
 }) {
   return (
-    <fieldset className="px-2 pb-2">
+    <fieldset>
       <legend className="sr-only">{legend}</legend>
       <ul className="space-y-0.5">
         {options.map((opt) => {
@@ -47,7 +45,15 @@ function OptionList<V extends string | number>({
           return (
             <li key={String(opt.value)}>
               <label
-                className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-sm transition-colors duration-150 motion-reduce:transition-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-ring ${
+                onClick={(e) => {
+                  // Elegir con el mouse aplica el valor acá mismo: si dependiera del cambio del radio,
+                  // la lista se cerraría antes de que el navegador lo marque y el filtro no se aplicaría.
+                  if (e.detail > 0) {
+                    onChange(opt.value);
+                    onPick();
+                  }
+                }}
+                className={`flex min-h-11 cursor-pointer items-center justify-between gap-4 whitespace-nowrap rounded-xl px-3 text-sm transition-colors duration-150 motion-reduce:transition-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-ring ${
                   checked
                     ? "bg-accent-soft font-semibold text-foreground"
                     : "text-muted-foreground hover:bg-surface hover:text-foreground"
@@ -61,9 +67,12 @@ function OptionList<V extends string | number>({
                   onChange={() => onChange(opt.value)}
                 />
                 <span>{opt.label}</span>
-                {checked && (
-                  <Check size={16} strokeWidth={2.25} aria-hidden="true" className="shrink-0 text-accent-ink" />
-                )}
+                <Check
+                  size={16}
+                  strokeWidth={2.25}
+                  aria-hidden="true"
+                  className={`shrink-0 text-accent-ink ${checked ? "" : "invisible"}`}
+                />
               </label>
             </li>
           );
@@ -73,48 +82,98 @@ function OptionList<V extends string | number>({
   );
 }
 
-/** Solapa desplegable: título + valor actual; al abrir muestra la lista. */
-function FilterSection({
+/**
+ * Filtro desplegable: un botón con el título (y el valor elegido si no es el de por defecto)
+ * que abre una lista flotante por encima de los proyectos, del ancho de su opción más larga.
+ */
+function FilterDropdown({
   id,
   title,
   current,
+  active,
   open,
-  onToggle,
+  align = "start",
+  onOpenChange,
   children,
 }: {
   id: string;
   title: string;
   current: string;
+  active: boolean;
   open: boolean;
-  onToggle: () => void;
+  align?: "start" | "end";
+  onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Clic afuera o Escape: se cierra. Escape devuelve el foco al botón.
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) onOpenChange(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      onOpenChange(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, onOpenChange]);
+
   return (
-    <div className="border-b border-border last:border-b-0">
-      <h3>
-        <button
-          type="button"
-          id={`${id}-trigger`}
-          aria-expanded={open}
-          aria-controls={`${id}-panel`}
-          onClick={onToggle}
-          className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-5 text-left transition-colors duration-150 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring motion-reduce:transition-none"
+    <div
+      ref={rootRef}
+      className="relative"
+      onBlur={(e) => {
+        // Si el foco pasa a otro elemento fuera del filtro (Tab), se cierra. Sin relatedTarget es un clic
+        // en algo no enfocable (por ejemplo, una opción): de eso se ocupa el listener de pointerdown.
+        const next = e.relatedTarget as Node | null;
+        if (open && next && !e.currentTarget.contains(next)) onOpenChange(false);
+      }}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        id={`${id}-trigger`}
+        aria-expanded={open}
+        aria-controls={`${id}-panel`}
+        onClick={() => onOpenChange(!open)}
+        className={`inline-flex min-h-12 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border pl-4 pr-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${
+          active
+            ? "border-foreground/25 bg-accent-soft text-foreground"
+            : open
+              ? "border-foreground bg-card text-foreground"
+              : "border-border-strong bg-card text-foreground hover:bg-surface"
+        }`}
+      >
+        <span>{title}</span>
+        {active && <span className="font-normal text-muted-foreground">· {current}</span>}
+        <ChevronDown
+          size={16}
+          strokeWidth={2}
+          aria-hidden="true"
+          className={`shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <div
+          id={`${id}-panel`}
+          role="group"
+          aria-labelledby={`${id}-trigger`}
+          className={`absolute top-full z-30 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-card p-1.5 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.35)] ${
+            align === "end" ? "right-0" : "left-0"
+          }`}
         >
-          <span className="font-display text-base font-semibold text-foreground">{title}</span>
-          <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-            <span className="truncate">{current}</span>
-            <ChevronDown
-              size={18}
-              strokeWidth={2}
-              aria-hidden="true"
-              className={`shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-            />
-          </span>
-        </button>
-      </h3>
-      <div id={`${id}-panel`} role="region" aria-labelledby={`${id}-trigger`} hidden={!open}>
-        {children}
-      </div>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -126,8 +185,6 @@ export function ExploreView() {
   const searchId = useId();
   const panelId = useId();
   const baseId = useId();
-  const filterButtonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("ALL");
@@ -136,16 +193,33 @@ export function ExploreView() {
   const [sortBy, setSortBy] = useState<SortMode>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openSection, setOpenSection] = useState<SectionKey | null>(null);
+  // Al elegir con el mouse: se cierra la lista y el foco vuelve a su botón.
+  const pickDone = (key: SectionKey) => {
+    setOpenSection(null);
+    document.getElementById(`${baseId}-${key}-trigger`)?.focus();
+  };
+  // Un solo desplegable abierto a la vez.
+  const sectionProps = (key: SectionKey) => ({
+    id: `${baseId}-${key}`,
+    open: openSection === key,
+    onOpenChange: (o: boolean) => setOpenSection((s) => (o ? key : s === key ? null : s)),
+  });
 
   const categoryOptions: Option<CategoryFilter>[] = [
     { value: "ALL", label: t(lang, "All types", "Todos los tipos") },
-    ...DEAL_CATEGORIES.map((c) => ({ value: c.value as CategoryFilter, label: lang === "en" ? c.labelEn : c.labelEs })),
+    ...DEAL_CATEGORIES.map((c) => ({
+      value: c.value as CategoryFilter,
+      label: lang === "en" ? c.labelEn : c.labelEs,
+    })),
   ];
   const priceOptions: Option<PriceTypeFilter>[] = [
     { value: "ALL", label: t(lang, "Any formula", "Cualquier fórmula") },
     { value: "fixed", label: t(lang, "Fixed price", "Precio fijo") },
     { value: "tiers", label: t(lang, "Tiered", "Por niveles") },
-    { value: "multiple", label: t(lang, "Revenue multiple", "Múltiplo del ingreso") },
+    {
+      value: "multiple",
+      label: t(lang, "Revenue multiple", "Múltiplo del ingreso"),
+    },
   ];
   const operatorOptions: Option<number>[] = MIN_OP_OPTIONS.map((pct) => ({
     value: pct,
@@ -153,7 +227,10 @@ export function ExploreView() {
   }));
   const sortOptions: Option<SortMode>[] = [
     { value: "newest", label: t(lang, "Newest first", "Más nuevos primero") },
-    { value: "lowest-threshold", label: t(lang, "Lowest monthly goal", "Meta mensual más baja") },
+    {
+      value: "lowest-threshold",
+      label: t(lang, "Lowest monthly goal", "Meta mensual más baja"),
+    },
   ];
   const labelOf = <V extends string | number>(opts: Option<V>[], v: V) => opts.find((o) => o.value === v)?.label ?? "";
 
@@ -180,8 +257,16 @@ export function ExploreView() {
 
   // Filtros activos (para el contador del botón y los chips removibles). El orden no es un filtro.
   const activeFilters = [
-    categoryFilter !== "ALL" && { key: "category", label: labelOf(categoryOptions, categoryFilter), clear: () => setCategoryFilter("ALL") },
-    priceTypeFilter !== "ALL" && { key: "price", label: labelOf(priceOptions, priceTypeFilter), clear: () => setPriceTypeFilter("ALL") },
+    categoryFilter !== "ALL" && {
+      key: "category",
+      label: labelOf(categoryOptions, categoryFilter),
+      clear: () => setCategoryFilter("ALL"),
+    },
+    priceTypeFilter !== "ALL" && {
+      key: "price",
+      label: labelOf(priceOptions, priceTypeFilter),
+      clear: () => setPriceTypeFilter("ALL"),
+    },
     minOpPercent > 0 && {
       key: "operator",
       label: t(lang, `Operator ${minOpPercent}%+`, `Operador ${minOpPercent}%+`),
@@ -197,23 +282,6 @@ export function ExploreView() {
     setPriceTypeFilter("ALL");
     setMinOpPercent(0);
   };
-
-  const closePanel = (returnFocus = true) => {
-    setFiltersOpen(false);
-    if (returnFocus) filterButtonRef.current?.focus();
-  };
-
-  // Escape cierra el panel y devuelve el foco al botón de filtros.
-  useEffect(() => {
-    if (!filtersOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closePanel();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [filtersOpen]);
-
-  const toggleSection = (key: SectionKey) => setOpenSection((s) => (s === key ? null : key));
 
   return (
     <NovateShell>
@@ -232,9 +300,9 @@ export function ExploreView() {
             </p>
           </div>
 
-          {/* Buscador + botón de filtros */}
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
+          {/* Buscador y botón de filtros; los filtros desplegables aparecen en la fila de abajo */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative order-1 min-w-0 flex-1 basis-56">
               <label htmlFor={searchId} className="sr-only">
                 {t(lang, "Search available projects", "Buscar proyectos disponibles")}
               </label>
@@ -254,8 +322,78 @@ export function ExploreView() {
               />
             </div>
 
+            {filtersOpen && (
+              <div
+                id={panelId}
+                role="group"
+                aria-label={t(lang, "Filters", "Filtros")}
+                className="order-3 flex basis-full flex-wrap items-center gap-2"
+              >
+                <FilterDropdown
+                  {...sectionProps("category")}
+                  title={t(lang, "Type", "Tipo")}
+                  current={labelOf(categoryOptions, categoryFilter)}
+                  active={categoryFilter !== "ALL"}
+                >
+                  <OptionList
+                    name={`${baseId}-category`}
+                    legend={t(lang, "Product type", "Tipo de producto")}
+                    options={categoryOptions}
+                    value={categoryFilter}
+                    onChange={setCategoryFilter}
+                    onPick={() => pickDone("category")}
+                  />
+                </FilterDropdown>
+                <FilterDropdown
+                  {...sectionProps("price")}
+                  title={t(lang, "Buyout price", "Precio de compra")}
+                  current={labelOf(priceOptions, priceTypeFilter)}
+                  active={priceTypeFilter !== "ALL"}
+                >
+                  <OptionList
+                    name={`${baseId}-price`}
+                    legend={t(lang, "Buyout price formula", "Fórmula del precio de compra")}
+                    options={priceOptions}
+                    value={priceTypeFilter}
+                    onChange={setPriceTypeFilter}
+                    onPick={() => pickDone("price")}
+                  />
+                </FilterDropdown>
+                <FilterDropdown
+                  {...sectionProps("operator")}
+                  title={t(lang, "Operator share", "Para el operador")}
+                  current={labelOf(operatorOptions, minOpPercent)}
+                  active={minOpPercent > 0}
+                >
+                  <OptionList
+                    name={`${baseId}-operator`}
+                    legend={t(lang, "Minimum operator share", "Porcentaje mínimo para el operador")}
+                    options={operatorOptions}
+                    value={minOpPercent}
+                    onChange={setMinOpPercent}
+                    onPick={() => pickDone("operator")}
+                  />
+                </FilterDropdown>
+                <FilterDropdown
+                  {...sectionProps("sort")}
+                  title={t(lang, "Sort by", "Orden")}
+                  current={labelOf(sortOptions, sortBy)}
+                  active={sortBy !== "newest"}
+                  align="end"
+                >
+                  <OptionList
+                    name={`${baseId}-sort`}
+                    legend={t(lang, "Sort projects", "Ordenar proyectos")}
+                    options={sortOptions}
+                    value={sortBy}
+                    onChange={setSortBy}
+                    onPick={() => pickDone("sort")}
+                  />
+                </FilterDropdown>
+              </div>
+            )}
+
             <button
-              ref={filterButtonRef}
               type="button"
               aria-expanded={filtersOpen}
               aria-controls={panelId}
@@ -264,8 +402,11 @@ export function ExploreView() {
                   ? t(lang, `Filters (${activeFilters.length} active)`, `Filtros (${activeFilters.length} activos)`)
                   : t(lang, "Filters", "Filtros")
               }
-              onClick={() => (filtersOpen ? closePanel(false) : setFiltersOpen(true))}
-              className={`relative inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${
+              onClick={() => {
+                setFiltersOpen((o) => !o);
+                setOpenSection(null);
+              }}
+              className={`relative order-2 inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${
                 filtersOpen
                   ? "border-foreground bg-foreground text-background"
                   : "border-border-strong bg-card text-foreground hover:bg-surface"
@@ -282,96 +423,6 @@ export function ExploreView() {
               )}
             </button>
           </div>
-
-          {/* Panel de filtros: solapas desplegables con listas de una sola elección */}
-          {filtersOpen && (
-            <div
-              id={panelId}
-              ref={panelRef}
-              role="region"
-              aria-label={t(lang, "Filters", "Filtros")}
-              className="overflow-hidden rounded-2xl border border-border bg-card"
-            >
-              <FilterSection
-                id={`${baseId}-category`}
-                title={t(lang, "Type", "Tipo")}
-                current={labelOf(categoryOptions, categoryFilter)}
-                open={openSection === "category"}
-                onToggle={() => toggleSection("category")}
-              >
-                <OptionList
-                  name={`${baseId}-category`}
-                  legend={t(lang, "Product type", "Tipo de producto")}
-                  options={categoryOptions}
-                  value={categoryFilter}
-                  onChange={setCategoryFilter}
-                />
-              </FilterSection>
-              <FilterSection
-                id={`${baseId}-price`}
-                title={t(lang, "Buyout price", "Precio de compra")}
-                current={labelOf(priceOptions, priceTypeFilter)}
-                open={openSection === "price"}
-                onToggle={() => toggleSection("price")}
-              >
-                <OptionList
-                  name={`${baseId}-price`}
-                  legend={t(lang, "Buyout price formula", "Fórmula del precio de compra")}
-                  options={priceOptions}
-                  value={priceTypeFilter}
-                  onChange={setPriceTypeFilter}
-                />
-              </FilterSection>
-              <FilterSection
-                id={`${baseId}-operator`}
-                title={t(lang, "Operator share", "Para el operador")}
-                current={labelOf(operatorOptions, minOpPercent)}
-                open={openSection === "operator"}
-                onToggle={() => toggleSection("operator")}
-              >
-                <OptionList
-                  name={`${baseId}-operator`}
-                  legend={t(lang, "Minimum operator share", "Porcentaje mínimo para el operador")}
-                  options={operatorOptions}
-                  value={minOpPercent}
-                  onChange={setMinOpPercent}
-                />
-              </FilterSection>
-              <FilterSection
-                id={`${baseId}-sort`}
-                title={t(lang, "Sort by", "Orden")}
-                current={labelOf(sortOptions, sortBy)}
-                open={openSection === "sort"}
-                onToggle={() => toggleSection("sort")}
-              >
-                <OptionList
-                  name={`${baseId}-sort`}
-                  legend={t(lang, "Sort projects", "Ordenar proyectos")}
-                  options={sortOptions}
-                  value={sortBy}
-                  onChange={setSortBy}
-                />
-              </FilterSection>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface px-5 py-3">
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  disabled={activeFilters.length === 0}
-                  className="min-h-11 cursor-pointer text-sm font-semibold text-accent-ink underline hover:opacity-80 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
-                >
-                  {t(lang, "Clear filters", "Limpiar filtros")}
-                </button>
-                <Button onClick={() => closePanel()}>
-                  {t(
-                    lang,
-                    `Show ${openDeals.length} ${openDeals.length === 1 ? "project" : "projects"}`,
-                    `Ver ${openDeals.length} ${openDeals.length === 1 ? "proyecto" : "proyectos"}`
-                  )}
-                </Button>
-              </div>
-            </div>
-          )}
 
           {/* Filtros activos (removibles) + conteo */}
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground tabular-nums">
@@ -395,6 +446,15 @@ export function ExploreView() {
                 <X size={13} strokeWidth={2.25} aria-hidden="true" />
               </button>
             ))}
+            {activeFilters.length > 1 && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="min-h-8 cursor-pointer px-1 text-xs font-semibold text-accent-ink underline hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t(lang, "Clear filters", "Limpiar filtros")}
+              </button>
+            )}
           </div>
         </section>
 
@@ -426,8 +486,16 @@ export function ExploreView() {
             <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
               <p className="font-display text-lg font-semibold text-foreground">
                 {totalOpenCount === 0
-                  ? t(lang, "No available projects yet. Publish the first one.", "Todavía no hay proyectos disponibles. Publicá el primero.")
-                  : t(lang, "No available projects match your filters.", "No hay proyectos disponibles con los filtros seleccionados.")}
+                  ? t(
+                      lang,
+                      "No available projects yet. Publish the first one.",
+                      "Todavía no hay proyectos disponibles. Publicá el primero."
+                    )
+                  : t(
+                      lang,
+                      "No available projects match your filters.",
+                      "No hay proyectos disponibles con los filtros seleccionados."
+                    )}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
                 {hasActiveFilters && (
