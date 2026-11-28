@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
+import { HeroDots } from "./hero-dots";
 import { parseTransactionError } from "../../lib/errors";
 import { t, useLanguage } from "../../lib/i18n";
 import {
@@ -120,10 +121,7 @@ export function LandingView() {
       <div className="landing-top space-y-20 pb-16 pt-8 sm:space-y-24 sm:pt-12 md:space-y-28 md:pb-24 md:pt-16">
         {/* 1. Hero */}
         <section className="relative">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-40 inset-x-0 xl:-inset-x-16 h-[620px] bg-hero-glow"
-          />
+          <HeroDots className="hero-dots" />
           <div className="hero-stack relative space-y-7">
             <h1 className="text-hero max-w-4xl font-bold text-foreground">
               {lang === "en" ? (

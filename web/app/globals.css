@@ -326,3 +326,20 @@
     margin-top: 0;
   }
 }
+
+/* Grilla de puntos del hero: ocupa todo el ancho de la ventana detrás del texto */
+html,
+body {
+  overflow-x: clip;
+}
+.hero-dots {
+  position: absolute;
+  top: -9rem;
+  bottom: -4rem;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  pointer-events: none;
+  /* se desvanece arriba y abajo para fundirse con el resto de la página */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 72%, transparent 100%);
+}
