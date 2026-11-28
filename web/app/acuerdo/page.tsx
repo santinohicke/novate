@@ -53,6 +53,7 @@ import {
 import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import { t, useLanguage } from "../lib/i18n";
+import { safeExternalUrl } from "../lib/safe-url";
 import {
   DEMO_WALLETS,
   IS_MOCK_MODE,
@@ -70,7 +71,13 @@ import {
 
 export default function DealPanelPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <NovateShell>
+          <DealPanelSkeleton />
+        </NovateShell>
+      }
+    >
       <DealPanelPageContent />
     </Suspense>
   );
@@ -181,8 +188,7 @@ function DealPanelPageContent() {
   const buyoutCalc = calculateBuyout(deal, projected.monthlyRevenue);
   const splitOpBps = 10_000 - deal.splitDevBps;
 
-  const isDev =
-    identity.address != null && identity.address === deal.dev;
+  const isDev = identity.address != null && identity.address === deal.dev;
   const isOperator =
     identity.address != null &&
     deal.operator != null &&
@@ -322,10 +328,9 @@ function DealPanelPageContent() {
         )
       );
       setShowNegForm(false);
-      toast.success(
-        t(lang, "Counter-offer sent.", "Contraoferta enviada."),
-        { description: explorerDescription(res.signature) }
-      );
+      toast.success(t(lang, "Counter-offer sent.", "Contraoferta enviada."), {
+        description: explorerDescription(res.signature),
+      });
     } catch (err) {
       toast.error(parseTransactionError(err, lang));
     } finally {
@@ -341,10 +346,9 @@ function DealPanelPageContent() {
         client.closeNegotiation(myOperatorNegotiation.id, identity.address!)
       );
       setShowNegForm(false);
-      toast.success(
-        t(lang, "Negotiation closed.", "Negociación cerrada."),
-        { description: explorerDescription(res.signature) }
-      );
+      toast.success(t(lang, "Negotiation closed.", "Negociación cerrada."), {
+        description: explorerDescription(res.signature),
+      });
     } catch (err) {
       toast.error(parseTransactionError(err, lang));
     } finally {
@@ -423,7 +427,11 @@ function DealPanelPageContent() {
       <div className="space-y-6">
         {/* Portada grande y título */}
         <Card className="overflow-hidden">
-          <CoverImage src={deal.imageUrl} alt={deal.productName} size="detail" />
+          <CoverImage
+            src={deal.imageUrl}
+            alt={deal.productName}
+            size="detail"
+          />
 
           <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
             <div className="min-w-0 max-w-2xl space-y-2.5">
@@ -439,7 +447,9 @@ function DealPanelPageContent() {
                 {projected.buyoutUnlocked && deal.status === "Active" && (
                   <Chip active size="sm">
                     <BadgeCheck size={13} strokeWidth={2} aria-hidden="true" />
-                    <span>{t(lang, "Buyout unlocked", "Compra habilitada")}</span>
+                    <span>
+                      {t(lang, "Buyout unlocked", "Compra habilitada")}
+                    </span>
                   </Chip>
                 )}
               </div>
@@ -452,7 +462,7 @@ function DealPanelPageContent() {
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                 <a
-                  href={deal.productUrl}
+                  href={safeExternalUrl(deal.productUrl) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-w-0 items-center gap-1.5 break-all font-medium text-accent-ink underline hover:opacity-80"
@@ -477,8 +487,14 @@ function DealPanelPageContent() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground underline hover:text-foreground"
                   >
-                    <span>{t(lang, "Verify on Solana", "Verificar en Solana")}</span>
-                    <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
+                    <span>
+                      {t(lang, "Verify on Solana", "Verificar en Solana")}
+                    </span>
+                    <ExternalLink
+                      size={12}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
                   </a>
                 )}
               </div>
@@ -597,7 +613,10 @@ function DealPanelPageContent() {
                           </span>
                           <span className="tabular-nums text-muted-foreground">
                             {t(lang, "Closes in", "Cierra en")}{" "}
-                            {formatDuration(projected.secondsLeftInPeriod, lang)}
+                            {formatDuration(
+                              projected.secondsLeftInPeriod,
+                              lang
+                            )}
                           </span>
                         </div>
                         <div className="h-2 overflow-hidden rounded-full bg-card">
@@ -704,7 +723,9 @@ function DealPanelPageContent() {
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
                         <TableHead>{t(lang, "Rule", "Regla")}</TableHead>
-                        <TableHead numeric>{t(lang, "Value", "Valor")}</TableHead>
+                        <TableHead numeric>
+                          {t(lang, "Value", "Valor")}
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -739,8 +760,7 @@ function DealPanelPageContent() {
                           {t(lang, "Required streak", "Racha requerida")}
                         </TableCell>
                         <TableCell numeric>
-                          {deal.requiredStreak}{" "}
-                          {t(lang, "periods", "períodos")}
+                          {deal.requiredStreak} {t(lang, "periods", "períodos")}
                         </TableCell>
                       </TableRow>
                       <TableRow>
@@ -753,7 +773,11 @@ function DealPanelPageContent() {
                       </TableRow>
                       <TableRow>
                         <TableCell className="text-muted-foreground">
-                          {t(lang, "Inactivity timeout", "Plazo máx. sin ventas")}
+                          {t(
+                            lang,
+                            "Inactivity timeout",
+                            "Plazo máx. sin ventas"
+                          )}
                         </TableCell>
                         <TableCell numeric>
                           {formatDuration(deal.inactivitySecs, lang)}
@@ -823,7 +847,10 @@ function DealPanelPageContent() {
                 {IS_MOCK_MODE ? (
                   <div className="max-h-72 space-y-2 overflow-y-auto border-t border-border pt-4 pr-1">
                     {[...deal.events].reverse().map((ev) => (
-                      <InsetSurface key={ev.id} className="space-y-1 p-3 text-xs">
+                      <InsetSurface
+                        key={ev.id}
+                        className="space-y-1 p-3 text-xs"
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-foreground">
                             {ev.type}
@@ -914,7 +941,11 @@ function DealPanelPageContent() {
                       disabled
                       className="w-full"
                     >
-                      {t(lang, "Connect wallet to sign", "Conectá wallet para firmar")}
+                      {t(
+                        lang,
+                        "Connect wallet to sign",
+                        "Conectá wallet para firmar"
+                      )}
                     </Button>
                   </div>
                 )}
@@ -1130,7 +1161,11 @@ function DealPanelPageContent() {
                               disabled={isBusy}
                               onClick={handleCounterNeg}
                             >
-                              {t(lang, "Send counter-offer", "Enviar contraoferta")}
+                              {t(
+                                lang,
+                                "Send counter-offer",
+                                "Enviar contraoferta"
+                              )}
                             </Button>
                           </div>
                         </InsetSurface>
@@ -1210,7 +1245,9 @@ function DealPanelPageContent() {
                             size="md"
                             disabled={isBusy}
                             onClick={() => {
-                              setNegFormState(termsFormFromNegotiableTerms(deal));
+                              setNegFormState(
+                                termsFormFromNegotiableTerms(deal)
+                              );
                               setShowNegForm(true);
                             }}
                             className="w-full"
@@ -1301,7 +1338,11 @@ function DealPanelPageContent() {
                         <span>
                           {copiedCheckout
                             ? t(lang, "Link copied", "Link copiado")
-                            : t(lang, "Copy checkout link", "Copiar link checkout")}
+                            : t(
+                                lang,
+                                "Copy checkout link",
+                                "Copiar link checkout"
+                              )}
                         </span>
                       </Button>
 
@@ -1313,7 +1354,11 @@ function DealPanelPageContent() {
                           onClick={() => setShowPayButtonPanel((v) => !v)}
                           className="w-full"
                         >
-                          {t(lang, "Copy payment button", "Copiar botón de pago")}
+                          {t(
+                            lang,
+                            "Copy payment button",
+                            "Copiar botón de pago"
+                          )}
                         </Button>
                       )}
                     </div>
@@ -1347,7 +1392,9 @@ function DealPanelPageContent() {
                                 {t(lang, "Already paid", "Ya pagado")}
                               </span>
                               <span className="tabular-nums text-foreground">
-                                {formatUsdc(buyoutCalc.breakdown.paid, { lang })}{" "}
+                                {formatUsdc(buyoutCalc.breakdown.paid, {
+                                  lang,
+                                })}{" "}
                                 USDC
                               </span>
                             </div>
@@ -1500,7 +1547,11 @@ function DealPanelPageContent() {
                         onClick={handleRevert}
                         className="w-full"
                       >
-                        {t(lang, "Revert deal to dev", "Revertir acuerdo al dev")}
+                        {t(
+                          lang,
+                          "Revert deal to dev",
+                          "Revertir acuerdo al dev"
+                        )}
                       </Button>
                     </div>
                   </div>
@@ -1534,7 +1585,11 @@ function DealPanelPageContent() {
                         size: "md",
                       })} w-full`}
                     >
-                      {t(lang, "Explore more projects", "Explorar más proyectos")}
+                      {t(
+                        lang,
+                        "Explore more projects",
+                        "Explorar más proyectos"
+                      )}
                     </Link>
                   </div>
                 )}
@@ -1543,11 +1598,7 @@ function DealPanelPageContent() {
                   <div className="space-y-3">
                     <InsetSurface className="border-status-reverted-border bg-status-reverted-bg text-sm text-status-reverted-fg">
                       <p className="font-semibold">
-                        {t(
-                          lang,
-                          "Reverted to dev",
-                          "Revertido al dev"
-                        )}
+                        {t(lang, "Reverted to dev", "Revertido al dev")}
                       </p>
                       <p className="mt-1 text-xs opacity-90">
                         {t(
@@ -1564,7 +1615,11 @@ function DealPanelPageContent() {
                         size: "md",
                       })} w-full`}
                     >
-                      {t(lang, "Explore more projects", "Explorar más proyectos")}
+                      {t(
+                        lang,
+                        "Explore more projects",
+                        "Explorar más proyectos"
+                      )}
                     </Link>
                   </div>
                 )}

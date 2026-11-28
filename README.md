@@ -152,14 +152,28 @@ A dev can sell from their own site without writing code. In **My Listings** (or 
 - `return` (optional): only `https://` URLs (or `http://localhost` for testing) are accepted; anything else is ignored. After a confirmed payment the checkout shows **"Back to <domain>"**, which links to the return URL with `?novate_tx=<signature>` appended. It **never redirects on its own**: the customer clicks.
 - Deals that are not `Active` show the button disabled, with the reason.
 
-**Next step (not in this version):** the dev's server verifies `novate_tx` on-chain (the transaction exists, targets their deal and pays the expected amount) before granting access.
+**Verifying `novate_tx` on your server:** [`examples/verify-payment.mjs`](examples/verify-payment.mjs) (Node 18+, no dependencies) checks that the transaction is finalized, is a Novate `pay` on *your* deal, and that the customer sent at least the expected USDC. Store used signatures so one payment can't unlock access twice. Try it with the payment from the demo video:
+
+```bash
+node examples/verify-payment.mjs 22M7QonxnMxZgKs6d2yyg7DLnT6FpuaqfQCkQqTEpUcNUtAfk4W8bcapvzUEGn74MmPmSYyazxBQRwCiEW42Bx15 HzyCFSRB8Zy5QBjpPJmAru23ZkLcivqySLWEVjmRAamq 10
+# { ok: true, paid: 10, payer: '21QV...Pbw9', slot: 527067363 }
+```
+
+That payment is also [on Solana Explorer](https://explorer.solana.com/tx/22M7QonxnMxZgKs6d2yyg7DLnT6FpuaqfQCkQqTEpUcNUtAfk4W8bcapvzUEGn74MmPmSYyazxBQRwCiEW42Bx15?cluster=devnet): one transaction, +0.30 to Novate, +4.365 to the dev, +5.335 to the operator.
 
 ## What is on-chain and what isn't
 - **On-chain:** the money (every payment and its split), the operating license, the listings, the negotiations, and the buyout and revert rules.
 - **Off-chain:** cover images (in R2; the deal keeps only the link) and the handover of the repo, the domain and the accounts. Today that is an agreement between the parties; integrating it with registrars and GitHub is on the roadmap.
 
+## Known limits
+Being explicit about what the program can't enforce, and what we'd do next:
+- **Payments outside Novate.** The program splits every payment that goes through it, but it can't see a dev who charges elsewhere (their own wallet, a card processor). Today the defense is economic and visible: the operator owns the sales channel and sends customers to the deal's checkout, every payment is public on-chain, and a product can gate access on a verified `novate_tx`. Next: an optional dev bond the operator can claim, and verified links between the deal and the product's domain and repo.
+- **Inactivity rule.** If no sales go through Novate before the buyout unlocks, the license returns to the dev. Combined with the point above, a dev could try to divert payments and wait it out; the operator sees it on-chain long before the window closes. A minimum inactivity window and an "operator still active" check are on the roadmap.
+- **Forced buyout and the operator's cash flow.** The normal path is a single `buyout` payment. If the operator doesn't pay, 100% of their share goes to the dev until the price is covered. A grace period or partial amortization is a product decision for v2.
+- **First payment creates token accounts.** If the dev, operator or treasury has no USDC token account yet, the checkout creates it and the customer pays that rent once (about 0.002 SOL per account). In production the parties would create them when the deal is accepted.
+- **Devnet setup.** The program is upgradeable with a single authority and the treasury address is a constant. Both are fine for a devnet demo and both change before mainnet (multisig upgrade authority, configurable treasury, external audit). See [SECURITY.md](SECURITY.md) for the full list.
+
 ## Roadmap
-- Server-side verification of `novate_tx` for the payment button.
 - Card payments converted to USDC before reaching the program, so it works with any product.
 - License as a transferable NFT.
 - Marketplace of projects and operators with a verifiable track record.

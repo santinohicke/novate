@@ -34,6 +34,7 @@ import {
 import { parseTransactionError } from "../lib/errors";
 import { ellipsify } from "../lib/explorer";
 import { t, useLanguage } from "../lib/i18n";
+import { safeExternalUrl } from "../lib/safe-url";
 import {
   IS_MOCK_MODE,
   USDC_UNIT,
@@ -49,9 +50,20 @@ const QUICK_AMOUNTS = ["10", "50", "100", "250"];
 
 export default function CheckoutPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<CheckoutSkeleton />}>
       <CheckoutPageContent />
     </Suspense>
+  );
+}
+
+function CheckoutSkeleton() {
+  return (
+    <NovateShell>
+      <div className="mx-auto max-w-xl space-y-6">
+        <Skeleton className="h-14 w-64" />
+        <Skeleton className="h-[460px] w-full rounded-2xl" />
+      </div>
+    </NovateShell>
   );
 }
 
@@ -80,7 +92,9 @@ function CheckoutPageContent() {
     [returnParam]
   );
 
-  const effectiveAmountInput = fixedAmount ? fixedAmount.formatted : amountInput;
+  const effectiveAmountInput = fixedAmount
+    ? fixedAmount.formatted
+    : amountInput;
 
   const parsedAmount = useMemo(
     () => (fixedAmount ? fixedAmount.units : parseUsdcToUnits(amountInput)),
@@ -215,7 +229,7 @@ function CheckoutPageContent() {
               {deal.productName}
             </h1>
             <a
-              href={deal.productUrl}
+              href={safeExternalUrl(deal.productUrl) ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 break-all text-sm text-muted-foreground underline hover:text-foreground"
@@ -259,7 +273,11 @@ function CheckoutPageContent() {
               <div className="space-y-2.5">
                 <Field
                   id="payAmount"
-                  label={t(lang, "Amount to pay (USDC)", "Monto a pagar (USDC)")}
+                  label={t(
+                    lang,
+                    "Amount to pay (USDC)",
+                    "Monto a pagar (USDC)"
+                  )}
                   labelAside={
                     <span className="inline-flex items-center gap-2">
                       {fixedAmount !== null && (
@@ -299,7 +317,9 @@ function CheckoutPageContent() {
                         }
                       }}
                       readOnly={fixedAmount !== null}
-                      disabled={deal.status !== "Active" || fixedAmount !== null}
+                      disabled={
+                        deal.status !== "Active" || fixedAmount !== null
+                      }
                       className="min-h-14 px-4 py-3 font-display text-3xl font-bold tabular-nums"
                     />
                   )}
@@ -412,7 +432,11 @@ function CheckoutPageContent() {
                 className="w-full"
               >
                 {!identity.address
-                  ? t(lang, "Connect wallet to pay", "Conectá wallet para pagar")
+                  ? t(
+                      lang,
+                      "Connect wallet to pay",
+                      "Conectá wallet para pagar"
+                    )
                   : split
                     ? `${t(lang, "Pay", "Pagar")} ${formatUsdc(split.gross, { lang })} USDC`
                     : t(lang, "Pay in USDC", "Pagar en USDC")}
@@ -424,11 +448,7 @@ function CheckoutPageContent() {
                   className="space-y-3 border-status-active-border bg-status-active-bg p-4"
                 >
                   <div className="flex items-center gap-2 font-semibold text-status-active-fg">
-                    <BadgeCheck
-                      size={18}
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
+                    <BadgeCheck size={18} strokeWidth={2} aria-hidden="true" />
                     <span className="text-sm">
                       {t(
                         lang,

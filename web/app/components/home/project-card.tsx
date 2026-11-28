@@ -13,6 +13,7 @@ import {
   type AppLang,
   type Deal,
 } from "../../lib/novate";
+import { StatusBadge } from "../deal-ui";
 import { Chip } from "../ui";
 
 /**
@@ -77,7 +78,12 @@ export function ProjectCard({ deal, lang }: { deal: Deal; lang: AppLang }) {
             <h3 className="min-w-0 flex-1 truncate font-display text-lg font-semibold tracking-tight text-foreground group-hover:underline">
               {deal.productName}
             </h3>
-            <Chip size="sm">{categoryLabel(deal.category, lang)}</Chip>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {deal.status !== "Open" && (
+                <StatusBadge status={deal.status} lang={lang} />
+              )}
+              <Chip size="sm">{categoryLabel(deal.category, lang)}</Chip>
+            </div>
           </div>
 
           <p className="line-clamp-2 min-h-[2.75rem] text-sm leading-relaxed text-muted-foreground">

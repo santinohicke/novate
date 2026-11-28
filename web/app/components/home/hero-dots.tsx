@@ -21,7 +21,9 @@ const EASE = 0.14;
 type Rgb = [number, number, number];
 
 function readRgb(name: string, fallback: Rgb): Rgb {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const raw = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim();
   const hex = raw.match(/^#([0-9a-f]{6})$/i);
   if (hex) {
     const n = parseInt(hex[1], 16);
@@ -40,7 +42,9 @@ export function HeroDots({ className = "" }: { className?: string }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
     let width = 0;
     let height = 0;
     let cols = 0;
@@ -52,7 +56,9 @@ export function HeroDots({ className = "" }: { className?: string }) {
     let accent: Rgb = [163, 245, 43];
     let baseAlpha = 0.14;
     let pointer: { x: number; y: number } | null = null;
-    let wave: { start: number } | null = reduced ? null : { start: performance.now() + 450 };
+    let wave: { start: number } | null = reduced
+      ? null
+      : { start: performance.now() + 450 };
     let raf = 0;
     let visible = true;
 
@@ -98,7 +104,8 @@ export function HeroDots({ className = "" }: { className?: string }) {
         const y = off + row * SPACING;
         for (let c = 0; c < cols; c++) {
           const x = off + c * SPACING;
-          if (zones.some((z) => x >= z.l && x <= z.r && y >= z.t && y <= z.b)) damp[row * cols + c] = 0.18;
+          if (zones.some((z) => x >= z.l && x <= z.r && y >= z.t && y <= z.b))
+            damp[row * cols + c] = 0.18;
         }
       }
     };
@@ -115,12 +122,19 @@ export function HeroDots({ className = "" }: { className?: string }) {
         return null;
       }
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      return { x: -WAVE_R + e * (width + 2 * WAVE_R), y: height * (0.62 - e * 0.25), r: WAVE_R };
+      return {
+        x: -WAVE_R + e * (width + 2 * WAVE_R),
+        y: height * (0.62 - e * 0.25),
+        r: WAVE_R,
+      };
     };
 
     const draw = (now = performance.now()) => {
       ctx.clearRect(0, 0, width, height);
-      const sources = [pointer ? { ...pointer, r: RADIUS } : null, wavePoint(now)].filter(Boolean) as {
+      const sources = [
+        pointer ? { ...pointer, r: RADIUS } : null,
+        wavePoint(now),
+      ].filter(Boolean) as {
         x: number;
         y: number;
         r: number;
@@ -167,7 +181,8 @@ export function HeroDots({ className = "" }: { className?: string }) {
       if (draw(now)) raf = requestAnimationFrame(loop);
     };
     const kick = () => {
-      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(loop);
+      if (!raf && visible && !document.hidden)
+        raf = requestAnimationFrame(loop);
     };
 
     const onPointer = (e: PointerEvent) => {
@@ -175,7 +190,13 @@ export function HeroDots({ className = "" }: { className?: string }) {
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      pointer = x >= -RADIUS && y >= -RADIUS && x <= rect.width + RADIUS && y <= rect.height + RADIUS ? { x, y } : null;
+      pointer =
+        x >= -RADIUS &&
+        y >= -RADIUS &&
+        x <= rect.width + RADIUS &&
+        y <= rect.height + RADIUS
+          ? { x, y }
+          : null;
       kick();
     };
     const onLeave = () => {
@@ -187,9 +208,15 @@ export function HeroDots({ className = "" }: { className?: string }) {
     resize();
     kick();
 
+    // El redimensionado va al próximo cuadro: hacerlo dentro del callback cambia el tamaño observado
+    // y dispara el aviso "ResizeObserver loop completed with undelivered notifications".
+    let roFrame = 0;
     const ro = new ResizeObserver(() => {
-      resize();
-      kick();
+      cancelAnimationFrame(roFrame);
+      roFrame = requestAnimationFrame(() => {
+        resize();
+        kick();
+      });
     });
     ro.observe(canvas);
     const stackEl = canvas.parentElement?.querySelector(".hero-stack");
@@ -204,7 +231,10 @@ export function HeroDots({ className = "" }: { className?: string }) {
       draw();
       kick();
     });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style"],
+    });
     const onVisibility = () => kick();
 
     window.addEventListener("pointermove", onPointer, { passive: true });
@@ -215,6 +245,7 @@ export function HeroDots({ className = "" }: { className?: string }) {
 
     return () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(roFrame);
       ro.disconnect();
       io.disconnect();
       mo.disconnect();

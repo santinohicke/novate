@@ -47,6 +47,7 @@ import {
   utf8ByteLength,
   type DealCategory,
 } from "../lib/novate";
+import { safeExternalUrl } from "../lib/safe-url";
 import { useUploadWallet } from "../lib/upload/use-upload-wallet";
 
 export default function PublicarPage() {
@@ -100,11 +101,7 @@ export default function PublicarPage() {
           "El nombre del producto supera los 32 bytes."
         )
       : (touched.name || submitAttempted) && nameBytes === 0
-        ? t(
-            lang,
-            "Enter your product name.",
-            "Ingresá el nombre del producto."
-          )
+        ? t(lang, "Enter your product name.", "Ingresá el nombre del producto.")
         : undefined;
 
   const urlError =
@@ -115,12 +112,14 @@ export default function PublicarPage() {
           "El link del producto supera los 128 bytes."
         )
       : (touched.url || submitAttempted) && urlBytes === 0
-        ? t(
-            lang,
-            "Enter the product URL.",
-            "Ingresá el link del producto."
-          )
-        : undefined;
+        ? t(lang, "Enter the product URL.", "Ingresá el link del producto.")
+        : (touched.url || submitAttempted) && !safeExternalUrl(productUrl)
+          ? t(
+              lang,
+              "Use a full https:// link.",
+              "Usá un link completo que empiece con https://."
+            )
+          : undefined;
 
   const descError =
     descBytes > 200
@@ -164,15 +163,17 @@ export default function PublicarPage() {
     if (nameBytes === 0 || nameBytes > 32) {
       document.getElementById("productName")?.focus();
       toast.error(
-        nameError ?? t(lang, "Check the product name.", "Revisá el nombre del producto.")
+        nameError ??
+          t(lang, "Check the product name.", "Revisá el nombre del producto.")
       );
       return;
     }
 
-    if (urlBytes === 0 || urlBytes > 128) {
+    if (urlBytes === 0 || urlBytes > 128 || !safeExternalUrl(productUrl)) {
       document.getElementById("productUrl")?.focus();
       toast.error(
-        urlError ?? t(lang, "Check the product link.", "Revisá el link del producto.")
+        urlError ??
+          t(lang, "Check the product link.", "Revisá el link del producto.")
       );
       return;
     }
@@ -537,7 +538,11 @@ export default function PublicarPage() {
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-muted-foreground">
-                      {t(lang, "Buyout unlocks after", "Compra habilitada tras")}
+                      {t(
+                        lang,
+                        "Buyout unlocks after",
+                        "Compra habilitada tras"
+                      )}
                     </span>
                     <span className="font-semibold tabular-nums text-foreground">
                       {termsState.requiredStreak || "—"}{" "}

@@ -14,7 +14,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useRef,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -37,6 +36,8 @@ import {
   type PaymentSplit,
   type PriceFormula,
 } from "../lib/novate";
+import { safeImageUrl } from "../lib/safe-url";
+import { WALLET_SIGNED_EVENT } from "../lib/wallet/signer";
 import { uploadImage, type UploadWallet } from "../lib/upload";
 import {
   Button,
@@ -57,40 +58,27 @@ import {
   type SigningPhase,
 } from "./ui";
 
-const SIGNING_CONFIRM_DELAY_MS = 1800;
-
 /**
  * Coordina las fases visibles de firma ("Esperando la firma de tu wallet…" ->
- * "Confirmando en Solana…") alrededor de llamadas `NovateClient` sin modificar `lib/`.
+ * "Confirmando en Solana…"). Pasa a "confirmando" recién cuando la wallet devuelve la firma
+ * (evento `WALLET_SIGNED_EVENT` del signer), no por tiempo.
  */
 export function useSigningPhase() {
   const [phase, setPhase] = useState<SigningPhase>("idle");
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => clearTimer, [clearTimer]);
-
-  const start = useCallback(() => {
-    clearTimer();
-    setPhase("awaiting_signature");
-    timerRef.current = setTimeout(() => {
+  // Siempre escuchando (no solo tras el render de "awaiting") para no perder una firma muy rápida.
+  useEffect(() => {
+    const onSigned = () =>
       setPhase((current) =>
         current === "awaiting_signature" ? "confirming" : current
       );
-      timerRef.current = null;
-    }, SIGNING_CONFIRM_DELAY_MS);
-  }, [clearTimer]);
+    window.addEventListener(WALLET_SIGNED_EVENT, onSigned);
+    return () => window.removeEventListener(WALLET_SIGNED_EVENT, onSigned);
+  }, []);
 
-  const finish = useCallback(() => {
-    clearTimer();
-    setPhase("idle");
-  }, [clearTimer]);
+  const start = useCallback(() => setPhase("awaiting_signature"), []);
+
+  const finish = useCallback(() => setPhase("idle"), []);
 
   const run = useCallback(
     async <T,>(fn: () => Promise<T>): Promise<T> => {
@@ -119,13 +107,11 @@ export function CoverImage({
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  const trimmed = src.trim();
+  const trimmed = safeImageUrl(src);
   const isLoaded = trimmed.length > 0 && loadedSrc === trimmed;
   const hasFailed = failedSrc === trimmed;
   const ratioClass =
-    size === "detail"
-      ? "aspect-video max-h-80 w-full"
-      : "aspect-video w-full";
+    size === "detail" ? "aspect-video max-h-80 w-full" : "aspect-video w-full";
 
   return (
     <div
@@ -285,14 +271,8 @@ export function SplitSegmentsBar({
           className="h-full bg-muted-foreground/45"
           style={{ width: `${feePct}%` }}
         />
-        <div
-          className="h-full bg-accent-ink"
-          style={{ width: `${devPct}%` }}
-        />
-        <div
-          className="h-full bg-accent"
-          style={{ width: `${opPct}%` }}
-        />
+        <div className="h-full bg-accent-ink" style={{ width: `${devPct}%` }} />
+        <div className="h-full bg-accent" style={{ width: `${opPct}%` }} />
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-xs">
@@ -302,7 +282,8 @@ export function SplitSegmentsBar({
             className="size-2.5 shrink-0 rounded-full bg-muted-foreground/45"
           />
           <span className="truncate text-muted-foreground">
-            {t(lang, "Novate", "Novate")} ({formatBpsPercent(platformFeeBps, lang)})
+            {t(lang, "Novate", "Novate")} (
+            {formatBpsPercent(platformFeeBps, lang)})
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -391,8 +372,8 @@ export function SplitBreakdownCard({
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-muted-foreground">
             {t(lang, "Operator", "Operador")} (
-            {formatBpsPercent(splitOpBps, lang)}{" "}
-            {t(lang, "of net", "del neto")})
+            {formatBpsPercent(splitOpBps, lang)} {t(lang, "of net", "del neto")}
+            )
           </span>
           <span className="font-semibold tabular-nums text-foreground">
             {formatUsdc(split.operator, { lang })} USDC
@@ -414,13 +395,7 @@ export function SplitBreakdownCard({
 /**
  * Tarjeta pública para Explorar: solo muestra la publicación (nada de negociaciones).
  */
-export function ExploreDealCard({
-  deal,
-  lang,
-}: {
-  deal: Deal;
-  lang: AppLang;
-}) {
+export function ExploreDealCard({ deal, lang }: { deal: Deal; lang: AppLang }) {
   const splitOpBps = 10_000 - deal.splitDevBps;
 
   return (
@@ -644,17 +619,17 @@ export function NegotiableTermsFormFields({
   const thresholdUnits = parseUsdcToUnits(value.thresholdInput);
   const thresholdError =
     thresholdUnits === null || thresholdUnits <= 0n
-      ? t(
-          lang,
-          "Must be greater than 0 USDC.",
-          "Debe ser mayor a 0 USDC."
-        )
+      ? t(lang, "Must be greater than 0 USDC.", "Debe ser mayor a 0 USDC.")
       : undefined;
 
   const streakNum = Number(value.requiredStreak);
   const streakError =
     !Number.isInteger(streakNum) || streakNum < 1 || streakNum > 24
-      ? t(lang, "Enter an integer between 1 and 24.", "Ingresá un entero entre 1 y 24.")
+      ? t(
+          lang,
+          "Enter an integer between 1 and 24.",
+          "Ingresá un entero entre 1 y 24."
+        )
       : undefined;
 
   const periodNum = Number(value.periodSecs);
@@ -677,8 +652,13 @@ export function NegotiableTermsFormFields({
 
   const multNum = Number(value.multiplierInput);
   const multiplierError =
-    value.formulaKind === "multiple" && (!Number.isInteger(multNum) || multNum < 1)
-      ? t(lang, "Enter an integer of 1 or more.", "Ingresá un entero mayor o igual a 1.")
+    value.formulaKind === "multiple" &&
+    (!Number.isInteger(multNum) || multNum < 1)
+      ? t(
+          lang,
+          "Enter an integer of 1 or more.",
+          "Ingresá un entero mayor o igual a 1."
+        )
       : undefined;
 
   const handleAddTier = () => {
@@ -686,7 +666,10 @@ export function NegotiableTermsFormFields({
     const last = value.tierRows[value.tierRows.length - 1];
     onChange({
       ...value,
-      tierRows: [...value.tierRows, { min: last?.max || "0", max: "", price: "" }],
+      tierRows: [
+        ...value.tierRows,
+        { min: last?.max || "0", max: "", price: "" },
+      ],
     });
   };
 
@@ -951,9 +934,7 @@ export function NegotiableTermsFormFields({
                 <FilterChip
                   key={opt.kind}
                   active={value.formulaKind === opt.kind}
-                  onClick={() =>
-                    onChange({ ...value, formulaKind: opt.kind })
-                  }
+                  onClick={() => onChange({ ...value, formulaKind: opt.kind })}
                 >
                   {opt.label}
                 </FilterChip>
@@ -1034,7 +1015,8 @@ export function NegotiableTermsFormFields({
                   >
                     <Plus size={14} strokeWidth={2} aria-hidden="true" />
                     <span>
-                      {t(lang, "Add tier", "Agregar tramo")} ({value.tierRows.length}/5)
+                      {t(lang, "Add tier", "Agregar tramo")} (
+                      {value.tierRows.length}/5)
                     </span>
                   </Button>
                 </div>
@@ -1125,11 +1107,7 @@ export function NegotiableTermsFormFields({
 // Selector/subida de imagen de portada con fallback a URL o fondo neutro
 // ============================================================================
 
-const ALLOWED_IMAGE_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_IMAGE_BYTES = 1_048_576; // 1 MB
 
 export function ImagePickerField({

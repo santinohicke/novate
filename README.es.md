@@ -75,6 +75,16 @@ Para la demo local, levantá Surfpool (`surfpool start --offline --no-deploy`) y
 - On-chain: la plata (cada cobro y su división), la licencia de operación, las publicaciones, las negociaciones y las reglas de compra y reversión.
 - Off-chain: las imágenes de portada (en R2; en el acuerdo queda solo el link) y la entrega del repo, del dominio y de las cuentas. Hoy queda como acuerdo entre las partes; en el roadmap está integrarlo con registradores y GitHub.
 
+## Verificar un pago en tu servidor
+[`examples/verify-payment.mjs`](examples/verify-payment.mjs) (Node 18+, sin dependencias) comprueba que la transacción de `novate_tx` está finalizada, es un `pay` de Novate sobre *tu* acuerdo y que el cliente mandó al menos el monto esperado. Guardá las firmas usadas para que un pago no habilite acceso dos veces. El pago del video está [en Solana Explorer](https://explorer.solana.com/tx/22M7QonxnMxZgKs6d2yyg7DLnT6FpuaqfQCkQqTEpUcNUtAfk4W8bcapvzUEGn74MmPmSYyazxBQRwCiEW42Bx15?cluster=devnet): una transacción, +0,30 a Novate, +4,365 al dev y +5,335 al operador.
+
+## Límites conocidos
+- **Cobros por fuera de Novate:** el program reparte todo lo que pasa por él, pero no ve si el dev cobra por otro lado. Hoy la defensa es económica y visible: el operador maneja el canal de venta y manda a los clientes al checkout del acuerdo, cada cobro es público on-chain y el producto puede dar acceso solo con un `novate_tx` verificado. Próximo paso: una garantía opcional del dev que el operador pueda reclamar, y vínculos verificados entre el acuerdo y el dominio y el repo del producto.
+- **Regla de inactividad:** si no entran ventas por Novate antes de habilitarse la compra, la licencia vuelve al dev. Un dev podría desviar cobros y esperar el plazo; el operador lo ve on-chain mucho antes. En el roadmap: un plazo mínimo y una verificación de que el operador sigue activo.
+- **Compra forzosa y caja del operador:** lo normal es pagar la compra de una vez. Si no paga, el 100% de su parte va al dev hasta cubrir el precio. Un plazo de gracia o una amortización parcial quedan para una v2.
+- **El primer cobro crea cuentas de token:** si el dev, el operador o la tesorería no tienen cuenta de USDC, el checkout la crea y el cliente paga ese alquiler una vez (unos 0,002 SOL por cuenta).
+- **Configuración de devnet:** el program es actualizable con una sola autoridad y la tesorería es una constante. Ambas cosas cambian antes de mainnet (multisig, tesorería configurable y auditoría externa). Detalle en [SECURITY.md](SECURITY.md).
+
 ## Roadmap
 - Pagos con tarjeta convertidos a USDC antes de llegar al contrato, para que funcione con cualquier producto.
 - Licencia como NFT transferible.

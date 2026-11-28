@@ -5,15 +5,27 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { parseTransactionError } from "../lib/errors";
 import { t, useLanguage } from "../lib/i18n";
-import { DEAL_CATEGORIES, useNovateDealsState, type DealCategory, type PriceFormula } from "../lib/novate";
+import {
+  DEAL_CATEGORIES,
+  useNovateDealsState,
+  type DealCategory,
+  type PriceFormula,
+} from "../lib/novate";
 import { ProjectCard } from "./home/project-card";
 import { NovateShell } from "./novate-shell";
-import { Button, buttonVariants, Card, CardContent, DealCardSkeleton } from "./ui";
+import {
+  Button,
+  buttonVariants,
+  Card,
+  CardContent,
+  DealCardSkeleton,
+} from "./ui";
 
 type CategoryFilter = "ALL" | DealCategory;
 type PriceTypeFilter = "ALL" | PriceFormula["kind"];
 type SortMode = "newest" | "lowest-threshold";
 type SectionKey = "category" | "price" | "operator" | "sort";
+type ExploreView = "open" | "live";
 
 type Option<V extends string | number> = { value: V; label: string };
 
@@ -135,7 +147,8 @@ function FilterDropdown({
         // Si el foco pasa a otro elemento fuera del filtro (Tab), se cierra. Sin relatedTarget es un clic
         // en algo no enfocable (por ejemplo, una opción): de eso se ocupa el listener de pointerdown.
         const next = e.relatedTarget as Node | null;
-        if (open && next && !e.currentTarget.contains(next)) onOpenChange(false);
+        if (open && next && !e.currentTarget.contains(next))
+          onOpenChange(false);
       }}
     >
       <button
@@ -154,7 +167,9 @@ function FilterDropdown({
         }`}
       >
         <span>{title}</span>
-        {active && <span className="font-normal text-muted-foreground">· {current}</span>}
+        {active && (
+          <span className="font-normal text-muted-foreground">· {current}</span>
+        )}
         <ChevronDown
           size={16}
           strokeWidth={2}
@@ -186,9 +201,28 @@ export function ExploreView() {
   const panelId = useId();
   const baseId = useId();
 
+  const [view, setView] = useState<ExploreView>("open");
   const [search, setSearch] = useState("");
+
+  // `?view=live` (por ejemplo, desde el total cobrado de la portada) abre directo los acuerdos en curso.
+  // Se lee después de montar (la página es estática: en el build no hay URL y leerla antes rompería la hidratación).
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("view");
+    if (fromUrl === "live") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza una vez con la URL al montar
+      setView("live");
+    }
+  }, []);
+  const changeView = (next: ExploreView) => {
+    setView(next);
+    const url = new URL(window.location.href);
+    if (next === "live") url.searchParams.set("view", "live");
+    else url.searchParams.delete("view");
+    window.history.replaceState(null, "", url);
+  };
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("ALL");
-  const [priceTypeFilter, setPriceTypeFilter] = useState<PriceTypeFilter>("ALL");
+  const [priceTypeFilter, setPriceTypeFilter] =
+    useState<PriceTypeFilter>("ALL");
   const [minOpPercent, setMinOpPercent] = useState<number>(0);
   const [sortBy, setSortBy] = useState<SortMode>("newest");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -202,7 +236,8 @@ export function ExploreView() {
   const sectionProps = (key: SectionKey) => ({
     id: `${baseId}-${key}`,
     open: openSection === key,
-    onOpenChange: (o: boolean) => setOpenSection((s) => (o ? key : s === key ? null : s)),
+    onOpenChange: (o: boolean) =>
+      setOpenSection((s) => (o ? key : s === key ? null : s)),
   });
 
   const categoryOptions: Option<CategoryFilter>[] = [
@@ -223,7 +258,10 @@ export function ExploreView() {
   ];
   const operatorOptions: Option<number>[] = MIN_OP_OPTIONS.map((pct) => ({
     value: pct,
-    label: pct === 0 ? t(lang, "Any share", "Cualquier porcentaje") : t(lang, `${pct}% or more`, `${pct}% o más`),
+    label:
+      pct === 0
+        ? t(lang, "Any share", "Cualquier porcentaje")
+        : t(lang, `${pct}% or more`, `${pct}% o más`),
   }));
   const sortOptions: Option<SortMode>[] = [
     { value: "newest", label: t(lang, "Newest first", "Más nuevos primero") },
@@ -232,16 +270,28 @@ export function ExploreView() {
       label: t(lang, "Lowest monthly goal", "Meta mensual más baja"),
     },
   ];
-  const labelOf = <V extends string | number>(opts: Option<V>[], v: V) => opts.find((o) => o.value === v)?.label ?? "";
+  const labelOf = <V extends string | number>(opts: Option<V>[], v: V) =>
+    opts.find((o) => o.value === v)?.label ?? "";
 
-  // Explorar muestra ÚNICAMENTE publicaciones Abiertas (nada de negociaciones ni otros estados).
+  // "Disponibles": solo publicaciones Abiertas. "En curso y cerrados": acuerdos Activos, Comprados o
+  // Revertidos, para que cualquiera (sin wallet) pueda abrir uno real y ver su racha y sus cobros.
   const openDeals = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = deals.filter((deal) => {
-      if (deal.status !== "Open") return false;
-      if (q && !`${deal.productName} ${deal.description}`.toLowerCase().includes(q)) return false;
-      if (categoryFilter !== "ALL" && deal.category !== categoryFilter) return false;
-      if (priceTypeFilter !== "ALL" && deal.priceFormula.kind !== priceTypeFilter) return false;
+      if (view === "open" ? deal.status !== "Open" : deal.status === "Open")
+        return false;
+      if (
+        q &&
+        !`${deal.productName} ${deal.description}`.toLowerCase().includes(q)
+      )
+        return false;
+      if (categoryFilter !== "ALL" && deal.category !== categoryFilter)
+        return false;
+      if (
+        priceTypeFilter !== "ALL" &&
+        deal.priceFormula.kind !== priceTypeFilter
+      )
+        return false;
       if ((10_000 - deal.splitDevBps) / 100 < minOpPercent) return false;
       return true;
     });
@@ -251,9 +301,22 @@ export function ExploreView() {
       }
       return b.createdAt - a.createdAt;
     });
-  }, [deals, search, categoryFilter, priceTypeFilter, minOpPercent, sortBy]);
+  }, [
+    deals,
+    view,
+    search,
+    categoryFilter,
+    priceTypeFilter,
+    minOpPercent,
+    sortBy,
+  ]);
 
-  const totalOpenCount = useMemo(() => deals.filter((d) => d.status === "Open").length, [deals]);
+  const totalOpenCount = useMemo(
+    () => deals.filter((d) => d.status === "Open").length,
+    [deals]
+  );
+  const totalLiveCount = deals.length - totalOpenCount;
+  const totalInView = view === "open" ? totalOpenCount : totalLiveCount;
 
   // Filtros activos (para el contador del botón y los chips removibles). El orden no es un filtro.
   const activeFilters = [
@@ -269,7 +332,11 @@ export function ExploreView() {
     },
     minOpPercent > 0 && {
       key: "operator",
-      label: t(lang, `Operator ${minOpPercent}%+`, `Operador ${minOpPercent}%+`),
+      label: t(
+        lang,
+        `Operator ${minOpPercent}%+`,
+        `Operador ${minOpPercent}%+`
+      ),
       clear: () => setMinOpPercent(0),
     },
   ].filter(Boolean) as { key: string; label: string; clear: () => void }[];
@@ -300,11 +367,50 @@ export function ExploreView() {
             </p>
           </div>
 
+          {/* Qué mostrar: publicaciones disponibles o acuerdos en curso y cerrados */}
+          <div
+            role="group"
+            aria-label={t(lang, "Show", "Mostrar")}
+            className="inline-flex rounded-full border border-border bg-card p-1"
+          >
+            {(
+              [
+                ["open", t(lang, "Available", "Disponibles"), totalOpenCount],
+                [
+                  "live",
+                  t(lang, "Live & closed", "En curso y cerrados"),
+                  totalLiveCount,
+                ],
+              ] as const
+            ).map(([key, label, count]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                onClick={() => changeView(key)}
+                className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${
+                  view === key
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span>{label}</span>
+                {!isLoading && (
+                  <span className="tabular-nums opacity-70">{count}</span>
+                )}
+              </button>
+            ))}
+          </div>
+
           {/* Buscador y botón de filtros; los filtros desplegables aparecen en la fila de abajo */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative order-1 min-w-0 flex-1 basis-56">
               <label htmlFor={searchId} className="sr-only">
-                {t(lang, "Search available projects", "Buscar proyectos disponibles")}
+                {t(
+                  lang,
+                  "Search available projects",
+                  "Buscar proyectos disponibles"
+                )}
               </label>
               <Search
                 size={18}
@@ -317,7 +423,11 @@ export function ExploreView() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder={t(lang, "Search by project name or description…", "Buscar por nombre o descripción…")}
+                placeholder={t(
+                  lang,
+                  "Search by project name or description…",
+                  "Buscar por nombre o descripción…"
+                )}
                 className="min-h-12 w-full rounded-full border border-border-strong bg-card pl-11 pr-5 text-base text-foreground placeholder:text-muted-foreground/75 transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring md:text-sm"
               />
             </div>
@@ -352,7 +462,11 @@ export function ExploreView() {
                 >
                   <OptionList
                     name={`${baseId}-price`}
-                    legend={t(lang, "Buyout price formula", "Fórmula del precio de compra")}
+                    legend={t(
+                      lang,
+                      "Buyout price formula",
+                      "Fórmula del precio de compra"
+                    )}
                     options={priceOptions}
                     value={priceTypeFilter}
                     onChange={setPriceTypeFilter}
@@ -367,7 +481,11 @@ export function ExploreView() {
                 >
                   <OptionList
                     name={`${baseId}-operator`}
-                    legend={t(lang, "Minimum operator share", "Porcentaje mínimo para el operador")}
+                    legend={t(
+                      lang,
+                      "Minimum operator share",
+                      "Porcentaje mínimo para el operador"
+                    )}
                     options={operatorOptions}
                     value={minOpPercent}
                     onChange={setMinOpPercent}
@@ -399,7 +517,11 @@ export function ExploreView() {
               aria-controls={panelId}
               aria-label={
                 activeFilters.length > 0
-                  ? t(lang, `Filters (${activeFilters.length} active)`, `Filtros (${activeFilters.length} activos)`)
+                  ? t(
+                      lang,
+                      `Filters (${activeFilters.length} active)`,
+                      `Filtros (${activeFilters.length} activos)`
+                    )
                   : t(lang, "Filters", "Filtros")
               }
               onClick={() => {
@@ -428,18 +550,36 @@ export function ExploreView() {
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground tabular-nums">
             <p aria-live="polite" className="mr-1">
               {openDeals.length}{" "}
-              {t(
-                lang,
-                openDeals.length === 1 ? "available project" : "available projects",
-                openDeals.length === 1 ? "proyecto disponible" : "proyectos disponibles"
-              )}
+              {view === "open"
+                ? t(
+                    lang,
+                    openDeals.length === 1
+                      ? "available project"
+                      : "available projects",
+                    openDeals.length === 1
+                      ? "proyecto disponible"
+                      : "proyectos disponibles"
+                  )
+                : t(
+                    lang,
+                    openDeals.length === 1
+                      ? "live or closed deal"
+                      : "live or closed deals",
+                    openDeals.length === 1
+                      ? "acuerdo en curso o cerrado"
+                      : "acuerdos en curso o cerrados"
+                  )}
             </p>
             {activeFilters.map((f) => (
               <button
                 key={f.key}
                 type="button"
                 onClick={f.clear}
-                aria-label={t(lang, `Remove filter: ${f.label}`, `Quitar filtro: ${f.label}`)}
+                aria-label={t(
+                  lang,
+                  `Remove filter: ${f.label}`,
+                  `Quitar filtro: ${f.label}`
+                )}
                 className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-accent-soft px-3 text-xs font-semibold text-foreground transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span>{f.label}</span>
@@ -465,10 +605,18 @@ export function ExploreView() {
             className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-danger-border bg-status-danger-bg p-4 text-sm text-status-danger-fg"
           >
             <span>
-              {t(lang, "Could not load projects:", "No se pudieron leer las publicaciones:")}{" "}
+              {t(
+                lang,
+                "Could not load projects:",
+                "No se pudieron leer las publicaciones:"
+              )}{" "}
               {parseTransactionError(error, lang)}
             </span>
-            <Button variant="outline-destructive" size="sm" onClick={() => void refresh()}>
+            <Button
+              variant="outline-destructive"
+              size="sm"
+              onClick={() => void refresh()}
+            >
               {t(lang, "Retry", "Reintentar")}
             </Button>
           </div>
@@ -485,17 +633,29 @@ export function ExploreView() {
           <Card>
             <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
               <p className="font-display text-lg font-semibold text-foreground">
-                {totalOpenCount === 0
-                  ? t(
-                      lang,
-                      "No available projects yet. Publish the first one.",
-                      "Todavía no hay proyectos disponibles. Publicá el primero."
-                    )
-                  : t(
-                      lang,
-                      "No available projects match your filters.",
-                      "No hay proyectos disponibles con los filtros seleccionados."
-                    )}
+                {totalInView === 0
+                  ? view === "open"
+                    ? t(
+                        lang,
+                        "No available projects yet. Publish the first one.",
+                        "Todavía no hay proyectos disponibles. Publicá el primero."
+                      )
+                    : t(
+                        lang,
+                        "No live or closed deals yet.",
+                        "Todavía no hay acuerdos en curso ni cerrados."
+                      )
+                  : view === "live"
+                    ? t(
+                        lang,
+                        "No deals match your filters.",
+                        "No hay acuerdos con los filtros seleccionados."
+                      )
+                    : t(
+                        lang,
+                        "No available projects match your filters.",
+                        "No hay proyectos disponibles con los filtros seleccionados."
+                      )}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
                 {hasActiveFilters && (
@@ -503,7 +663,10 @@ export function ExploreView() {
                     {t(lang, "Clear filters", "Limpiar filtros")}
                   </Button>
                 )}
-                <Link href="/publicar" className={buttonVariants({ variant: "primary", size: "md" })}>
+                <Link
+                  href="/publicar"
+                  className={buttonVariants({ variant: "primary", size: "md" })}
+                >
                   {t(lang, "Publish your project", "Publicar tu proyecto")}
                 </Link>
               </div>

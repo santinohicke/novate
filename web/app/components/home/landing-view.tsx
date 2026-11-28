@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  ArrowRight,
-  ExternalLink,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowRight, ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { HeroDots } from "./hero-dots";
@@ -194,16 +190,21 @@ export function LandingView() {
                         : "proyectos disponibles"
                     )}{" "}
                     ·{" "}
-                    {formatUsdc(totalPaidUsdc, {
-                      minDecimals: 0,
-                      maxDecimals: 2,
-                      lang,
-                    })}{" "}
-                    {t(
-                      lang,
-                      `USDC settled by Novate on ${cluster}`,
-                      `USDC cobrados por Novate en ${cluster}`
-                    )}
+                    <Link
+                      href="/explorar?view=live"
+                      className="underline decoration-border-strong underline-offset-2 hover:text-foreground"
+                    >
+                      {formatUsdc(totalPaidUsdc, {
+                        minDecimals: 0,
+                        maxDecimals: 2,
+                        lang,
+                      })}{" "}
+                      {t(
+                        lang,
+                        `USDC settled by Novate on ${cluster}`,
+                        `USDC cobrados por Novate en ${cluster}`
+                      )}
+                    </Link>
                   </span>
                 </>
               )}
@@ -264,7 +265,6 @@ export function LandingView() {
             ))}
           </ol>
         </section>
-
 
         {/* 4. Proyectos disponibles (6 más recientes o estado vacío con acción) */}
         <section
@@ -380,7 +380,9 @@ export function LandingView() {
                 rel="noopener noreferrer"
                 className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-accent-ink underline hover:opacity-80"
               >
-                <span>{t(lang, "Verify on Solana", "Verificar en Solana")}</span>
+                <span>
+                  {t(lang, "Verify on Solana", "Verificar en Solana")}
+                </span>
                 <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
               </a>
             </div>
@@ -388,7 +390,10 @@ export function LandingView() {
 
           <div className="divide-y divide-border md:col-span-7">
             {trustReasons.map((reason) => (
-              <div key={reason.title} className="space-y-1.5 py-5 first:pt-0 md:first:pt-0">
+              <div
+                key={reason.title}
+                className="space-y-1.5 py-5 first:pt-0 md:first:pt-0"
+              >
                 <h3 className="font-display text-lg font-semibold text-foreground">
                   {reason.title}
                 </h3>

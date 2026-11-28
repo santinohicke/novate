@@ -150,7 +150,9 @@ function findNovateCustomCode(err: unknown): number | null {
       }
     }
     if (current instanceof Error) {
-      const hexMatch = current.message.match(/custom program error:\s*0x([0-9a-f]+)/i);
+      const hexMatch = current.message.match(
+        /custom program error:\s*0x([0-9a-f]+)/i
+      );
       if (hexMatch) {
         const parsed = Number.parseInt(hexMatch[1], 16);
         if (parsed in NOVATE_ERRORS) {
@@ -163,6 +165,124 @@ function findNovateCustomCode(err: unknown): number | null {
     }
   }
   return null;
+}
+
+/** Mensajes de validación del cliente on-chain (`onchain.ts`, `math.ts`): se escriben en español y acá se traducen. */
+const CLIENT_ERRORS_EN = new Map<string, string>([
+  [
+    "Conectá tu wallet para firmar la transacción.",
+    "Connect your wallet to sign the transaction.",
+  ],
+  [
+    "El nombre del producto es obligatorio y debe tener hasta 32 bytes.",
+    "The product name is required and must be up to 32 bytes.",
+  ],
+  [
+    "El link del producto es obligatorio y debe tener hasta 128 bytes.",
+    "The product link is required and must be up to 128 bytes.",
+  ],
+  [
+    "El mint del token USDC no es una dirección válida.",
+    "The USDC token mint is not a valid address.",
+  ],
+  ["La dirección del acuerdo no es válida.", "The deal address is not valid."],
+  [
+    "El operador tiene que ser una wallet distinta del dev.",
+    "The operator must be a different wallet from the dev.",
+  ],
+  [
+    "El monto a cobrar debe ser mayor a 0 USDC.",
+    "The amount must be greater than 0 USDC.",
+  ],
+  [
+    "Solo se puede cobrar en un acuerdo Activo.",
+    "Payments are only accepted on an Active deal.",
+  ],
+  [
+    "Tu wallet no tiene cuenta de USDC (ATA) para este token.",
+    "Your wallet has no USDC token account (ATA) for this mint.",
+  ],
+  [
+    "El acuerdo debe estar Activo para ejecutar la compra.",
+    "The deal must be Active to execute the buyout.",
+  ],
+  [
+    "Solo el operador titular puede ejecutar la compra.",
+    "Only the deal operator can execute the buyout.",
+  ],
+  [
+    "La wallet del operador no tiene cuenta de USDC (ATA) para pagar la compra.",
+    "The operator wallet has no USDC token account (ATA) to pay the buyout.",
+  ],
+  [
+    "El dev no puede negociar su propio proyecto.",
+    "The dev can't negotiate on their own project.",
+  ],
+  [
+    "No se encontró la negociación creada.",
+    "The new negotiation was not found.",
+  ],
+  ["No se encontró la negociación.", "Negotiation not found."],
+  [
+    "La dirección de la negociación no es válida.",
+    "The negotiation address is not valid.",
+  ],
+  [
+    "El precio fijo debe ser mayor a 0 USDC.",
+    "The fixed price must be greater than 0 USDC.",
+  ],
+  [
+    "El multiplicador debe ser un número entero mayor o igual a 1.",
+    "The multiplier must be a whole number of at least 1.",
+  ],
+  [
+    "La tabla por niveles debe tener entre 1 y 5 tramos.",
+    "The tier table must have between 1 and 5 tiers.",
+  ],
+  [
+    "El reparto para el dev debe estar entre 0% y 100%.",
+    "The dev split must be between 0% and 100%.",
+  ],
+  [
+    "La meta por período debe ser mayor a 0 USDC.",
+    "The period goal must be greater than 0 USDC.",
+  ],
+  [
+    "La cantidad de períodos seguidos debe ser al menos 1.",
+    "The required streak must be at least 1 period.",
+  ],
+  [
+    "La duración del período debe ser mayor a 0 segundos.",
+    "The period duration must be greater than 0 seconds.",
+  ],
+  [
+    "El plazo máximo sin ventas debe ser mayor a 0 segundos.",
+    "The inactivity window must be greater than 0 seconds.",
+  ],
+]);
+const TIER_ERRORS_EN: [RegExp, string][] = [
+  [
+    /^Tramo (\d+): el mínimo debe ser menor al máximo\.$/,
+    "Tier $1: the minimum must be lower than the maximum.",
+  ],
+  [
+    /^Tramo (\d+): el precio de compra debe ser mayor a 0 USDC\.$/,
+    "Tier $1: the buyout price must be greater than 0 USDC.",
+  ],
+  [
+    /^Tramo (\d+): los tramos deben ir ordenados.*$/,
+    "Tier $1: tiers must be sorted and must not overlap (previous max <= next min).",
+  ],
+];
+
+/** Traduce al inglés un mensaje de validación del cliente; si no es uno conocido, lo devuelve igual. */
+export function localizeClientError(message: string, lang: AppLang): string {
+  if (lang !== "en") return message;
+  const direct = CLIENT_ERRORS_EN.get(message);
+  if (direct) return direct;
+  for (const [re, en] of TIER_ERRORS_EN)
+    if (re.test(message)) return message.replace(re, en);
+  return message;
 }
 
 export function parseTransactionError(
@@ -194,7 +314,8 @@ export function parseTransactionError(
       : "Saldo insuficiente en la wallet (SOL para fees o USDC para transferir).";
   }
 
-  return deepest.length > 220 ? `${deepest.slice(0, 220)}...` : deepest;
+  const localized = localizeClientError(deepest, lang);
+  return localized.length > 220 ? `${localized.slice(0, 220)}...` : localized;
 }
 
 function getDeepestMessage(err: unknown): string {

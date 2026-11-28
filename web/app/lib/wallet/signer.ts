@@ -8,6 +8,13 @@ import {
 } from "@solana/kit";
 import type { WalletSession } from "./types";
 
+/** Evento que avisa que la wallet ya devolvió la firma (la UI pasa de "esperando firma" a "confirmando"). */
+export const WALLET_SIGNED_EVENT = "novate:wallet-signed";
+const notifySigned = () => {
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event(WALLET_SIGNED_EVENT));
+};
+
 function createSendingSigner(
   session: WalletSession,
   chain: string
@@ -22,6 +29,7 @@ function createSendingSigner(
             encoder.encode(tx as Parameters<(typeof encoder)["encode"]>[0])
           );
           const sigBytes = await session.sendTransaction!(wireBytes, chain);
+          notifySigned();
           return signatureBytes(sigBytes);
         })
       );
@@ -42,7 +50,6 @@ function createModifyingSigner(
 ): TransactionModifyingSigner {
   return {
     address: session.account.address,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     modifyAndSignTransactions: (async (transactions: readonly unknown[]) => {
       const encoder = getTransactionEncoder();
       const decoder = getTransactionDecoder();
@@ -52,6 +59,7 @@ function createModifyingSigner(
             encoder.encode(tx as Parameters<(typeof encoder)["encode"]>[0])
           );
           const signedBytes = await session.signTransaction!(wireBytes, chain);
+          notifySigned();
           const signedTx = decoder.decode(signedBytes);
           // Return the full decoded transaction — preserving whatever the
           // wallet signed (including any message modifications).
