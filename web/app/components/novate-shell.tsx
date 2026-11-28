@@ -223,7 +223,10 @@ export function NovateShell({
       </a>
 
       {/* Header en burbuja: suelto arriba (< 24px), cápsula flotante al bajar en escritorio; cápsula compacta siempre en mobile */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 sm:px-6 lg:pt-0">
+      {/* sticky (no fixed): ocupa su lugar en el flujo, así ningún cálculo raro del navegador
+          (por ejemplo, Safari en iOS 26 corriendo los elementos fijos) lo pone encima del contenido.
+          El padding de abajo reemplaza al antiguo espaciador (72 px en mobile, 76 px en escritorio). */}
+      <header className="pointer-events-none sticky top-0 z-40 px-3 pb-1 pt-3 sm:px-6 lg:pb-5 lg:pt-0">
         <div
           data-scrolled={scrolled ? "true" : "false"}
           className={`pointer-events-auto mx-auto flex h-14 w-full max-w-[1040px] items-center justify-between gap-2 rounded-full border px-3 sm:px-4 transition-[transform,opacity,background-color,border-color,box-shadow] duration-[220ms] ease-out motion-reduce:transition-none ${
@@ -337,8 +340,6 @@ export function NovateShell({
         </div>
       )}
 
-      {/* Espacio fijo para el header en flujo (evita CLS) */}
-      <div className="h-[72px] shrink-0 lg:h-[76px]" aria-hidden="true" />
 
       {/* Solo en simulación local (NEXT_PUBLIC_NOVATE_MOCK=1) */}
       {IS_MOCK_MODE && (

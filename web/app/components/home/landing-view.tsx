@@ -118,7 +118,7 @@ export function LandingView() {
 
   return (
     <NovateShell mainClassName="py-0">
-      <div className="landing-top space-y-20 pb-16 pt-8 sm:space-y-24 sm:pt-12 md:space-y-28 md:pb-24 md:pt-16">
+      <div className="landing-top space-y-20 pb-16 pt-12 sm:space-y-24 md:space-y-28 md:pb-24 md:pt-16">
         {/* 1. Hero */}
         <section className="relative">
           <HeroDots className="hero-dots" />
