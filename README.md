@@ -6,6 +6,7 @@
 
 > Built for the Dev3pack Global Hackathon 2026 · Team EdUCA (Buenos Aires, Argentina)
 
+- **Demo video (2:16):** https://youtu.be/D5NabyqE2Bg
 - **Live demo:** https://novate.pages.dev (Solana **devnet**, test USDC: no real money)
 - **Program ID (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [view on Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
 - **Security review:** [SECURITY.md](SECURITY.md)

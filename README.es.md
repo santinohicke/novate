@@ -6,6 +6,10 @@
 
 > Proyecto de la Dev3pack Global Hackathon 2026 · Equipo EdUCA (Buenos Aires, Argentina)
 
+- **Video de la demo (2:16):** https://youtu.be/D5NabyqE2Bg
+- **App:** https://novate.pages.dev (Solana **devnet**, USDC de prueba: sin plata real)
+- **Program ID (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [ver en Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
+
 ## El problema
 Miles de side projects de desarrolladores están terminados, tienen dominio y algunos usuarios, y facturan entre $0 y $300 por mes. Mueren porque el dev no tiene tiempo para hacer marketing y ventas.
 Del otro lado hay gente de growth y ventas que podría hacerlos crecer, pero no sabe programar ni mantener software, y comprar un proyecto a ciegas es una apuesta: quiere comprobar que rinde antes de pagarlo. Novate les permite probar antes de comprar.
