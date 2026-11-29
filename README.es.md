@@ -8,8 +8,6 @@
 
 https://github.com/user-attachments/assets/6b2c7f52-5c12-4555-9875-2e1c8304aac7
 
-[![Ver la demo de Novate (2:16)](assets/demo-thumbnail.png)](https://youtu.be/D5NabyqE2Bg)
-
 - **Video de la demo (2:16):** https://youtu.be/D5NabyqE2Bg
 - **App:** https://novate.pages.dev (Solana **devnet**, USDC de prueba: sin plata real)
 - **Program ID (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [ver en Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
