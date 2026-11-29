@@ -36,6 +36,7 @@ import {
   type PaymentSplit,
   type PriceFormula,
 } from "../lib/novate";
+import { localizeClientError } from "../lib/errors";
 import { safeImageUrl } from "../lib/safe-url";
 import { WALLET_SIGNED_EVENT } from "../lib/wallet/signer";
 import { uploadImage, type UploadWallet } from "../lib/upload";
@@ -594,7 +595,7 @@ export function parseTermsFormState(
   };
 
   const err = validateNegotiableTerms(terms);
-  if (err) return { terms: null, error: err };
+  if (err) return { terms: null, error: localizeClientError(err, lang) };
   return { terms, error: null };
 }
 

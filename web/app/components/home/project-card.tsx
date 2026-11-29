@@ -13,6 +13,7 @@ import {
   type AppLang,
   type Deal,
 } from "../../lib/novate";
+import { safeImageUrl } from "../../lib/safe-url";
 import { StatusBadge } from "../deal-ui";
 import { Chip } from "../ui";
 
@@ -21,7 +22,7 @@ import { Chip } from "../ui";
  * Reserva relación 16:9 (CLS < 0,1) y usa un único enlace accesible.
  */
 export function ProjectCard({ deal, lang }: { deal: Deal; lang: AppLang }) {
-  const trimmedSrc = deal.imageUrl.trim();
+  const trimmedSrc = safeImageUrl(deal.imageUrl);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
