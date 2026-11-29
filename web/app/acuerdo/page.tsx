@@ -431,6 +431,9 @@ function DealPanelPageContent() {
             src={deal.imageUrl}
             alt={deal.productName}
             size="detail"
+            seed={deal.id}
+            category={deal.category}
+            lang={lang}
           />
 
           <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">

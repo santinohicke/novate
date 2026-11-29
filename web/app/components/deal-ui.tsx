@@ -37,6 +37,7 @@ import {
   type PriceFormula,
 } from "../lib/novate";
 import { localizeClientError } from "../lib/errors";
+import { GeneratedCover } from "./generated-cover";
 import { safeImageUrl } from "../lib/safe-url";
 import { WALLET_SIGNED_EVENT } from "../lib/wallet/signer";
 import { uploadImage, type UploadWallet } from "../lib/upload";
@@ -100,10 +101,17 @@ export function CoverImage({
   src,
   alt,
   size = "card",
+  seed,
+  category,
+  lang = "en",
 }: {
   src: string;
   alt: string;
   size?: "card" | "detail";
+  /** Con seed (el id del acuerdo), sin imagen se muestra una portada generada. */
+  seed?: string;
+  category?: DealCategory;
+  lang?: AppLang;
 }) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -118,7 +126,18 @@ export function CoverImage({
     <div
       className={`relative overflow-hidden bg-surface bg-[radial-gradient(ellipse_at_top_left,var(--accent-soft),transparent_70%)] ${ratioClass}`}
     >
-      {(!trimmed || hasFailed) && (
+      {(!trimmed || hasFailed) && seed && (
+        <div className="absolute inset-0">
+          <GeneratedCover
+            seed={seed}
+            name={alt}
+            category={category}
+            lang={lang}
+            wide={size === "detail"}
+          />
+        </div>
+      )}
+      {(!trimmed || hasFailed) && !seed && (
         <div
           aria-hidden="true"
           className="absolute inset-0 flex items-center justify-center text-muted-foreground/35"
@@ -405,7 +424,14 @@ export function ExploreDealCard({ deal, lang }: { deal: Deal; lang: AppLang }) {
       className="group block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <Card interactive className="flex h-full flex-col overflow-hidden">
-        <CoverImage src={deal.imageUrl} alt={deal.productName} size="card" />
+        <CoverImage
+          src={deal.imageUrl}
+          alt={deal.productName}
+          size="card"
+          seed={deal.id}
+          category={deal.category}
+          lang={lang}
+        />
 
         <div className="flex flex-1 flex-col justify-between gap-4 p-5">
           <div className="space-y-2.5">

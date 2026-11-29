@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Search, SlidersVertical, X } from "lucide-react";
+import { isListedDeal } from "../lib/novate/listing";
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { parseTransactionError } from "../lib/errors";
@@ -194,7 +195,9 @@ function FilterDropdown({
 }
 
 export function ExploreView() {
-  const { deals, isLoading, error, refresh } = useNovateDealsState();
+  const { deals: allDeals, isLoading, error, refresh } = useNovateDealsState();
+  // Sin los acuerdos de prueba ni las copias repetidas de la demo.
+  const deals = useMemo(() => allDeals.filter(isListedDeal), [allDeals]);
   const { lang } = useLanguage();
 
   const searchId = useId();

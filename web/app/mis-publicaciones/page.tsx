@@ -304,6 +304,9 @@ export default function MisPublicacionesPage() {
                         src={deal.imageUrl}
                         alt={deal.productName}
                         size="card"
+                        seed={deal.id}
+                        category={deal.category}
+                        lang={lang}
                       />
                     </div>
 

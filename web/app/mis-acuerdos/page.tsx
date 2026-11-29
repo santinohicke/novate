@@ -143,6 +143,9 @@ export default function MisAcuerdosPage() {
                     src={deal.imageUrl}
                     alt={deal.productName}
                     size="card"
+                    seed={deal.id}
+                    category={deal.category}
+                    lang={lang}
                   />
 
                   <div className="flex flex-1 flex-col justify-between gap-4 p-5">

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Layers } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../lib/i18n";
@@ -15,6 +15,7 @@ import {
 } from "../../lib/novate";
 import { safeImageUrl } from "../../lib/safe-url";
 import { StatusBadge } from "../deal-ui";
+import { GeneratedCover } from "../generated-cover";
 import { Chip } from "../ui";
 
 /**
@@ -50,12 +51,12 @@ export function ProjectCard({ deal, lang }: { deal: Deal; lang: AppLang }) {
     >
       <div className="relative aspect-video w-full overflow-hidden border-b border-border bg-surface">
         {(!hasSrc || hasFailed) && (
-          <div
-            aria-hidden="true"
-            className="flex h-full w-full items-center justify-center bg-gradient-to-br from-surface via-card to-surface text-muted-foreground/50"
-          >
-            <Layers size={28} strokeWidth={1.5} />
-          </div>
+          <GeneratedCover
+            seed={deal.id}
+            name={deal.productName}
+            category={deal.category}
+            lang={lang}
+          />
         )}
         {hasSrc && !hasFailed && (
           // eslint-disable-next-line @next/next/no-img-element
