@@ -106,6 +106,8 @@ cargo clippy -p novate
 ```
 
 ## Deploys
+Todo lo que se ve en el sitio son **datos de demo en devnet**: los proyectos publicados son ficticios (salvo Tex AI) y los acuerdos de "En curso y cerrados" los creó el equipo con USDC de prueba para mostrar cada estado (activo, comprado, revertido).
+
 - **Program (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
 - **Front:** https://novate.pages.dev (Cloudflare Pages)
 - **Mint del USDC de prueba (devnet):** `AEbEenCVABRoRwChVg4Sj2CFcApyCug4zti69Z8Gzz3`
@@ -171,7 +173,7 @@ Ese pago también está [en Solana Explorer](https://explorer.solana.com/tx/22M7
 ## Límites conocidos
 Lo que el program no puede garantizar, dicho de frente, y qué haríamos después:
 - **Cobros por fuera de Novate.** El program reparte todo lo que pasa por él, pero no ve si el dev cobra por otro lado (su propia wallet, un procesador de tarjetas). Hoy la defensa es económica y visible: el operador maneja el canal de venta y manda a los clientes al checkout del acuerdo, cada cobro es público on-chain y el producto puede dar acceso solo con un `novate_tx` verificado. Próximo paso: una garantía opcional del dev que el operador pueda reclamar, y vínculos verificados entre el acuerdo y el dominio y el repo del producto.
-- **Regla de inactividad.** Si no entran ventas por Novate antes de habilitarse la compra, la licencia vuelve al dev. Sumado a lo anterior, un dev podría desviar cobros y esperar el plazo; el operador lo ve on-chain mucho antes de que venza. En el roadmap: un plazo mínimo y una verificación de que el operador sigue activo.
+- **Regla de inactividad.** Si no entran ventas por Novate antes de habilitarse la compra, la licencia vuelve al dev. Tiene dos huecos: un dev podría desviar cobros y esperar el plazo (el operador lo ve on-chain mucho antes de que venza), y hoy **cualquier pago, aunque sea mínimo, reinicia el plazo**, así que un operador sin ventas reales podría quedarse con la licencia pagándose unos micro-USDC ([SECURITY.md](SECURITY.md), S10). Próximo paso: que solo cuenten como actividad los pagos que superen un mínimo o la meta del período.
 - **Compra forzosa y caja del operador.** Lo normal es un solo pago de `buyout`. Si el operador no paga, el 100% de su parte va al dev hasta cubrir el precio. Un plazo de gracia o una amortización parcial son una decisión de producto para la v2.
 - **El primer cobro crea cuentas de token.** Si el dev, el operador o la tesorería todavía no tienen cuenta de USDC, el checkout la crea y el cliente paga ese alquiler una vez (unos 0,002 SOL por cuenta). En producción, las partes las crearían al aceptar el acuerdo.
 - **Configuración de devnet.** El program es actualizable con una sola autoridad y la tesorería es una constante. Las dos cosas sirven para una demo en devnet y cambian antes de mainnet (autoridad multisig, tesorería configurable y auditoría externa). La lista completa está en [SECURITY.md](SECURITY.md).
@@ -181,6 +183,11 @@ Lo que el program no puede garantizar, dicho de frente, y qué haríamos despué
 - Licencia como NFT transferible.
 - Marketplace de proyectos y operadores con historial verificable.
 - Auditoría externa antes de cualquier deploy en mainnet.
+
+## Qué se hizo antes y durante la hackathon
+Cronología honesta (el historial completo está en los commits):
+- **Antes del kick-off (vie 27/11, de 02:00 a 05:15, hora de Argentina):** los documentos de planificación, el andamiaje del proyecto (plantilla de Anchor + Next.js) y una primera versión del program (`create_deal`, `accept_deal`, `pay` con la división, períodos, racha, compra y `revert`) con sus tests en LiteSVM, los scripts de demo y un primer front.
+- **Durante la hackathon (desde el 27/11 a las 12:00):** las reglas del equipo (wallets distintas, compra forzosa, sin reversión con la compra habilitada), publicaciones editables con versión, negociación privada, subida de portadas a R2, el deploy en devnet, el front completo (rediseño, Explorar con filtros y acuerdos en curso, botón de pago, checkout, inglés y español), la revisión de seguridad y sus arreglos (S1, S2 y otros), la verificación de pagos y el video de la demo.
 
 ## Equipo
 - Santino Hickethier: backend y program.

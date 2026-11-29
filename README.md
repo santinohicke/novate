@@ -106,6 +106,8 @@ cargo clippy -p novate
 ```
 
 ## Deployments
+Everything on the live site is **demo data on devnet**: the listed projects are fictional (except Tex AI) and the "Live & closed" deals were created by the team with test USDC to show each state (active, bought, reverted).
+
 - **Program (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
 - **Front end:** https://novate.pages.dev (Cloudflare Pages)
 - **Test USDC mint (devnet):** `AEbEenCVABRoRwChVg4Sj2CFcApyCug4zti69Z8Gzz3`
@@ -171,7 +173,7 @@ That payment is also [on Solana Explorer](https://explorer.solana.com/tx/22M7Qon
 ## Known limits
 Being explicit about what the program can't enforce, and what we'd do next:
 - **Payments outside Novate.** The program splits every payment that goes through it, but it can't see a dev who charges elsewhere (their own wallet, a card processor). Today the defense is economic and visible: the operator owns the sales channel and sends customers to the deal's checkout, every payment is public on-chain, and a product can gate access on a verified `novate_tx`. Next: an optional dev bond the operator can claim, and verified links between the deal and the product's domain and repo.
-- **Inactivity rule.** If no sales go through Novate before the buyout unlocks, the license returns to the dev. Combined with the point above, a dev could try to divert payments and wait it out; the operator sees it on-chain long before the window closes. A minimum inactivity window and an "operator still active" check are on the roadmap.
+- **Inactivity rule.** If no sales go through Novate before the buyout unlocks, the license returns to the dev. Two gaps: a dev could divert payments and wait it out (the operator sees it on-chain long before the window closes), and today **any payment, even a dust amount, restarts the window**, so an operator with no real sales could keep the license by paying themselves a few micro-USDC ([SECURITY.md](SECURITY.md), S10). Next: only payments above a minimum, or the period target, count as activity.
 - **Forced buyout and the operator's cash flow.** The normal path is a single `buyout` payment. If the operator doesn't pay, 100% of their share goes to the dev until the price is covered. A grace period or partial amortization is a product decision for v2.
 - **First payment creates token accounts.** If the dev, operator or treasury has no USDC token account yet, the checkout creates it and the customer pays that rent once (about 0.002 SOL per account). In production the parties would create them when the deal is accepted.
 - **Devnet setup.** The program is upgradeable with a single authority and the treasury address is a constant. Both are fine for a devnet demo and both change before mainnet (multisig upgrade authority, configurable treasury, external audit). See [SECURITY.md](SECURITY.md) for the full list.
@@ -181,6 +183,11 @@ Being explicit about what the program can't enforce, and what we'd do next:
 - License as a transferable NFT.
 - Marketplace of projects and operators with a verifiable track record.
 - External audit before any mainnet deployment.
+
+## Built before and during the hackathon
+Honest timeline (the full history is in the commits):
+- **Before the kick-off (Fri 27/11, 02:00–05:15, Argentina time):** the planning docs, the project scaffold (Anchor + Next.js template), and a first version of the core program (`create_deal`, `accept_deal`, `pay` with the split, periods, streak, buyout and `revert`) with its LiteSVM tests, the demo scripts and a first front end.
+- **During the hackathon (from 27/11, 12:00):** the team rules (different wallets, forced buyout, no revert once the buyout unlocks), editable listings with versioning, private negotiation, cover uploads to R2, the devnet deploy, the full front end (redesign, Explore with filters and live deals, payment button, checkout, English and Spanish), the security review and its fixes (S1, S2 and others), payment verification, and the demo video.
 
 ## Team
 - Santino Hickethier: backend and program.
