@@ -6,6 +6,8 @@
 
 > Built for the Dev3pack Global Hackathon 2026 · Team EdUCA (Buenos Aires, Argentina)
 
+https://github.com/user-attachments/assets/6b2c7f52-5c12-4555-9875-2e1c8304aac7
+
 [![Watch the Novate demo (2:16)](assets/demo-thumbnail.png)](https://youtu.be/D5NabyqE2Bg)
 
 - **Demo video (2:16):** https://youtu.be/D5NabyqE2Bg
