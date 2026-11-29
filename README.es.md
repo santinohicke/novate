@@ -6,6 +6,8 @@
 
 > Proyecto de la Dev3pack Global Hackathon 2026 · Equipo EdUCA (Buenos Aires, Argentina)
 
+[![Ver la demo de Novate (2:16)](assets/demo-thumbnail.png)](https://youtu.be/D5NabyqE2Bg)
+
 - **Video de la demo (2:16):** https://youtu.be/D5NabyqE2Bg
 - **App:** https://novate.pages.dev (Solana **devnet**, USDC de prueba: sin plata real)
 - **Program ID (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [ver en Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
