@@ -6,9 +6,9 @@
 
 > Proyecto de la Dev3pack Global Hackathon 2026 · Equipo EdUCA (Buenos Aires, Argentina)
 
-https://github.com/user-attachments/assets/6b2c7f52-5c12-4555-9875-2e1c8304aac7
+https://github.com/user-attachments/assets/f3d01d4b-7362-4cff-b423-496e4377dcd9
 
-- **Video de la demo (2:16):** https://youtu.be/D5NabyqE2Bg
+- **Video de la demo (2:16):** subtitulado en español arriba; versión original en inglés en https://youtu.be/D5NabyqE2Bg
 - **App:** https://novate.pages.dev (Solana **devnet**, USDC de prueba: sin plata real)
 - **Program ID (devnet):** `3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv` · [ver en Solana Explorer](https://explorer.solana.com/address/3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv?cluster=devnet)
 
