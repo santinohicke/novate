@@ -23,8 +23,75 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://novate.pages.dev/#app",
+      "name": "Novate",
+      "url": "https://novate.pages.dev",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "Web",
+      "description": "Acuerdos de revenue-share con opción de compra que se ejecutan solos en Solana, para side projects que cobran en USDC. 2.º puesto en Argentina en la Dev3pack Global Hackathon 2026.",
+      "inLanguage": [
+        "en",
+        "es"
+      ],
+      "codeRepository": "https://github.com/santinohicke/novate",
+      "award": "2.º puesto Argentina, Dev3pack Global Hackathon 2026",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@id": "https://github.com/santinohicke#person"
+      },
+      "sameAs": [
+        "https://github.com/santinohicke/novate",
+        "https://youtu.be/D5NabyqE2Bg"
+      ]
+    },
+    {
+      "@type": "Person",
+      "@id": "https://github.com/santinohicke#person",
+      "name": "Santino Hickethier",
+      "alternateName": "santinohicke",
+      "url": "https://github.com/santinohicke",
+      "email": "mailto:santinohick@gmail.com",
+      "jobTitle": "Estudiante de Ingeniería Informática",
+      "affiliation": {
+        "@type": "CollegeOrUniversity",
+        "name": "Pontificia Universidad Católica Argentina",
+        "url": "https://uca.edu.ar"
+      },
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Buenos Aires",
+        "addressCountry": "AR"
+      },
+      "knowsAbout": [
+        "Model Context Protocol",
+        "Agentes de IA",
+        "Solana",
+        "Rust",
+        "TypeScript",
+        "RAG"
+      ],
+      "sameAs": [
+        "https://github.com/santinohicke",
+        "https://www.linkedin.com/in/santinohicke",
+        "https://x.com/santinohicke"
+      ]
+    }
+  ]
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://novate.pages.dev"),
+  authors: [{ name: "Santino Hickethier", url: "https://github.com/santinohicke" }],
+  creator: "Santino Hickethier",
   title: "Novate — Revenue-share & buyout option on Solana",
   description:
     "Fork a dead side project. Make it earn. On-chain revenue-share agreements with a buyout option in USDC on Solana.",
@@ -67,6 +134,10 @@ export default function RootLayout({
       className={`${outfit.variable} ${inter.variable} ${geistMono.variable}`}
     >
       <body className="min-h-dvh antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
+        />
         <Providers>{children}</Providers>
       </body>
     </html>

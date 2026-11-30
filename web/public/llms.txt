@@ -1,0 +1,30 @@
+# Novate
+
+> Novate es una app en Solana para crear acuerdos de revenue-share con opción de compra que se ejecutan solos, pensada para side projects (micro-SaaS) que cobran en USDC. Ganó el 2.º puesto en Argentina en la Dev3pack Global Hackathon 2026 (equipo EdUCA). Corre en Solana devnet con USDC de prueba.
+
+Un dev publica un producto que funciona pero que no tiene tiempo de vender. Un operador (alguien de growth o ventas) lo toma, aceptando las condiciones publicadas o negociándolas en privado. Cada venta en USDC se divide en el momento, en una sola transacción, entre el dev, el operador y la plataforma (3%). El programa nunca retiene fondos. Si el operador supera la meta mensual durante los períodos seguidos pactados, puede comprar el producto al precio pactado. Si no paga, la parte del operador de cada cobro va al dev hasta cubrir el precio (compra forzosa). Si pasa el plazo sin ventas antes de que se habilite la compra, la licencia vuelve al dev.
+
+## Páginas
+- [Inicio](https://novate.pages.dev/): qué es Novate.
+- [Explorar](https://novate.pages.dev/explorar): proyectos publicados.
+- [Cómo funciona](https://novate.pages.dev/como-funciona): reglas del acuerdo, la racha de metas, el precio de compra y la reversión.
+- [Publicar](https://novate.pages.dev/publicar): publicar un proyecto.
+
+## Técnica
+- Programa en Rust con Anchor. Program ID en devnet: 3myHP2rjN2DF4LjSmuW84nJCTCgLHXeYGJkWg3HtNKbv
+- Front estático en Next.js con @solana/kit, Wallet Standard y un cliente TypeScript generado con Codama.
+- 65 tests con LiteSVM. Revisión de seguridad: https://github.com/santinohicke/novate/blob/main/SECURITY.md
+- Código: https://github.com/santinohicke/novate
+- Video de la demo: https://youtu.be/D5NabyqE2Bg
+
+## Autor
+- Santino Hickethier (usuario: santinohicke) es estudiante de Ingeniería Informática en la Pontificia Universidad Católica Argentina (UCA), en Buenos Aires, Argentina. Construye herramientas con IA, agentes, MCP y Solana.
+- GitHub: https://github.com/santinohicke
+- LinkedIn: https://www.linkedin.com/in/santinohicke
+- X: https://x.com/santinohicke
+- Email: santinohick@gmail.com
+
+## Otros proyectos del autor
+- [UCA MCP](https://ucamcp.com): servidor MCP de código abierto que conecta Claude, ChatGPT y otras IA con EVA, SIU Guaraní y Campus Autogestión de la UCA. Código: https://github.com/santinohicke/UCA-MCP
+- [Icarus](https://icarus-ai.pages.dev): simulador de aterrizaje de un cohete reutilizable, con física en Rust que corre idéntica en nativo, Python y WebAssembly. Código: https://github.com/santinohicke/icarus
+- [Tex AI](https://tex-ai-app.pages.dev): asistente RAG de normativa financiera que cita cada dato y no inventa. Código: https://github.com/santinohicke/tex-ai

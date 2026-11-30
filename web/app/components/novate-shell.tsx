@@ -27,6 +27,12 @@ import { BrandMark } from "./brand-mark";
 import { WalletButton } from "./wallet-button";
 
 const GITHUB_URL = "https://github.com/santinohicke/novate";
+const AUTHOR = {
+  email: "santinohick@gmail.com",
+  github: "https://github.com/santinohicke",
+  linkedin: "https://www.linkedin.com/in/santinohicke",
+  x: "https://x.com/santinohicke",
+};
 const SCROLL_THRESHOLD_PX = 24;
 
 function subscribeScroll(listener: () => void): () => void {
@@ -449,6 +455,31 @@ export function NovateShell({
               <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
             </a>
           </div>
+        </div>
+        <div className="mx-auto mt-6 flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 border-t border-border px-4 pt-5 text-xs sm:px-6">
+          <span>
+            {t(lang, "Made by", "Hecho por")}{" "}
+            <a
+              href={AUTHOR.github}
+              target="_blank"
+              rel="author noopener noreferrer"
+              className="font-medium text-foreground hover:text-accent-ink"
+            >
+              Santino Hickethier
+            </a>
+          </span>
+          <a href={`mailto:${AUTHOR.email}`} className="text-foreground underline hover:text-accent-ink">
+            {AUTHOR.email}
+          </a>
+          <a href={AUTHOR.linkedin} target="_blank" rel="noopener noreferrer" className="text-foreground underline hover:text-accent-ink">
+            LinkedIn
+          </a>
+          <a href={AUTHOR.github} target="_blank" rel="noopener noreferrer" className="text-foreground underline hover:text-accent-ink">
+            GitHub
+          </a>
+          <a href={AUTHOR.x} target="_blank" rel="noopener noreferrer" className="text-foreground underline hover:text-accent-ink">
+            X
+          </a>
         </div>
       </footer>
     </div>
