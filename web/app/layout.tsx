@@ -46,7 +46,7 @@ const JSON_LD = {
         "priceCurrency": "USD"
       },
       "author": {
-        "@id": "https://github.com/santinohicke#person"
+        "@id": "https://santinohicke.pages.dev/#person"
       },
       "sameAs": [
         "https://github.com/santinohicke/novate",
@@ -55,10 +55,10 @@ const JSON_LD = {
     },
     {
       "@type": "Person",
-      "@id": "https://github.com/santinohicke#person",
+      "@id": "https://santinohicke.pages.dev/#person",
       "name": "Santino Hickethier",
       "alternateName": "santinohicke",
-      "url": "https://github.com/santinohicke",
+      "url": "https://santinohicke.pages.dev/",
       "email": "mailto:santinohick@gmail.com",
       "jobTitle": "Estudiante de Ingeniería Informática",
       "affiliation": {
@@ -90,7 +90,7 @@ const JSON_LD = {
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://novate.pages.dev"),
-  authors: [{ name: "Santino Hickethier", url: "https://github.com/santinohicke" }],
+  authors: [{ name: "Santino Hickethier", url: "https://santinohicke.pages.dev/" }],
   creator: "Santino Hickethier",
   title: "Novate — Revenue-share & buyout option on Solana",
   description:

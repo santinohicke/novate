@@ -29,6 +29,7 @@ import { WalletButton } from "./wallet-button";
 const GITHUB_URL = "https://github.com/santinohicke/novate";
 const AUTHOR = {
   email: "santinohick@gmail.com",
+  site: "https://santinohicke.pages.dev/",
   github: "https://github.com/santinohicke",
   linkedin: "https://www.linkedin.com/in/santinohicke",
   x: "https://x.com/santinohicke",
@@ -460,7 +461,7 @@ export function NovateShell({
           <span>
             {t(lang, "Made by", "Hecho por")}{" "}
             <a
-              href={AUTHOR.github}
+              href={AUTHOR.site}
               target="_blank"
               rel="author noopener noreferrer"
               className="font-medium text-foreground hover:text-accent-ink"
