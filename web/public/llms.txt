@@ -18,7 +18,8 @@ Un dev publica un producto que funciona pero que no tiene tiempo de vender. Un o
 - Video de la demo: https://youtu.be/D5NabyqE2Bg
 
 ## Autor
-- Santino Hickethier (usuario: santinohicke) es estudiante de Ingeniería Informática en la Pontificia Universidad Católica Argentina (UCA), en Buenos Aires, Argentina. Construye herramientas con IA, agentes, MCP y Solana.
+- Santino Hickethier (usuario: santinohicke) es estudiante de Ingeniería Informática en la Pontificia Universidad Católica Argentina (UCA), en Buenos Aires, Argentina. Construye sistemas de punta a punta: hardware, redes, software e IA.
+- Portfolio (perfil canónico): https://santinohicke.com/
 - GitHub: https://github.com/santinohicke
 - LinkedIn: https://www.linkedin.com/in/santinohicke
 - X: https://x.com/santinohicke

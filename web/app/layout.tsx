@@ -90,6 +90,7 @@ const JSON_LD = {
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://novate.pages.dev"),
+  alternates: { canonical: "/" },
   authors: [{ name: "Santino Hickethier", url: "https://santinohicke.com/" }],
   creator: "Santino Hickethier",
   title: "Novate — Revenue-share & buyout option on Solana",
